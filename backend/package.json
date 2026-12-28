@@ -26,9 +26,9 @@
     "express-rate-limit": "^8.7.6",
     "express-validator": "^7.3.2",
     "helmet": "^9.0.0",
-    "mongoose": "^9.13.5",
+    "mongoose": "^9.13.6",
     "morgan": "^1.12.1",
-    "nodemailer": "^10.6.7"
+    "nodemailer": "^11.1.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
