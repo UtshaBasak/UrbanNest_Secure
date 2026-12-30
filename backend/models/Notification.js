@@ -41,4 +41,8 @@ NotificationSchema.methods.toJSON = function () {
   return obj;
 };
 
+// Every open page asks for these twice a minute
+NotificationSchema.index({ user: 1, createdAt: -1 });
+NotificationSchema.index({ user: 1, read: 1, createdAt: -1 });
+
 export default mongoose.model('Notification', NotificationSchema);

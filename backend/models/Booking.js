@@ -68,4 +68,7 @@ bookingSchema.index(
   { name: 'one_pending_request', unique: true, partialFilterExpression: { status: 'pending' } }
 );
 
+bookingSchema.index({ tenant: 1, createdAt: -1 });
+bookingSchema.index({ property: 1, status: 1, startDate: 1 });
+
 export default mongoose.model('Booking', bookingSchema);
