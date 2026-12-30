@@ -1,6 +1,7 @@
 import Otp from '../models/Otp.js';
 import { sha512Hex } from '../crypto/sha512.js';
 import { randomDigits } from '../crypto/random.js';
+import { sendOtpEmail } from '../config/emailService.js';
 
 export const MAX_OTP_ATTEMPTS = 5;
 
@@ -10,14 +11,21 @@ export const generateOtp = () => randomDigits(6);
 const hashOtp = (otp, emailFingerprint, purpose) => sha512Hex(`${purpose}|${emailFingerprint}|${String(otp)}`);
 
 /**
- * Replace any pending code for this email + purpose with a new one.
+ * Replace any pending code for this email + purpose with a new one and email it.
+ * If the email cannot be sent the code is removed again, so the user can retry
+ * at once instead of waiting for a code that never arrives.
  * `userId` binds the code to an account (used for email changes).
  */
-export async function issueOtp({ emailFingerprint, purpose, userId = null }) {
+export async function sendOtp({ email, emailFingerprint, purpose, userId = null }) {
   const otp = generateOtp();
   await Otp.deleteMany({ emailFingerprint: { $eq: emailFingerprint }, purpose: { $eq: purpose } });
-  await Otp.create({ emailFingerprint, purpose, userId, otp: hashOtp(otp, emailFingerprint, purpose) });
-  return otp;
+  const record = await Otp.create({ emailFingerprint, purpose, userId, otp: hashOtp(otp, emailFingerprint, purpose) });
+  try {
+    await sendOtpEmail(email, otp, purpose);
+  } catch (error) {
+    await Otp.deleteOne({ _id: record._id });
+    throw error;
+  }
 }
 
 /**

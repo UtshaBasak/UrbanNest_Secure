@@ -9,10 +9,9 @@ import { validationResult } from 'express-validator';
 import mongoose from 'mongoose';
 import { invalidatePropertyCache } from '../utils/propertyCache.js';
 import { validatePasswordPolicy, setAuthCookies } from './authController.js';
-import { sendOtpEmail } from '../config/emailService.js';
 import { fingerprint } from '../crypto/rsa.js';
 import { getPublicKey } from '../crypto/keyManager.js';
-import { issueOtp, consumeOtp } from '../utils/otp.js';
+import { sendOtp, consumeOtp } from '../utils/otp.js';
 import { isValidId, parsePagination, asString, isEmailLike } from '../utils/validation.js';
 
 // Fields anyone may see on another user's profile
@@ -62,8 +61,7 @@ export const changeEmail = async (req, res) => {
 
     // The code is bound to this account, so it can only be redeemed here
     // after the password check above
-    const otp = await issueOtp({ emailFingerprint: fp, purpose: 'email-change', userId: user._id });
-    await sendOtpEmail(newEmail, otp, 'email-change');
+    await sendOtp({ email: newEmail, emailFingerprint: fp, purpose: 'email-change', userId: user._id });
     res.json({ message: 'Verification code sent to new email' });
   } catch (error) {
     console.error('Change email error:', error);
