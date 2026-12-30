@@ -48,14 +48,16 @@ export async function dropTestDatabase() {
   await mongoose.disconnect();
 }
 
-/** Start the real app on a free local port. */
-export async function startTestServer() {
+/** Start the real app on a free local port, optionally in production mode. */
+export async function startTestServer({ production = false } = {}) {
   await connectTestDatabase();
+  if (production) process.env.NODE_ENV = 'production';
   const server = createApp().listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   return {
     url: `http://127.0.0.1:${server.address().port}`,
     close: async () => {
+      process.env.NODE_ENV = 'test';
       await new Promise((resolve) => {
         server.close(resolve);
         server.closeAllConnections();
@@ -69,6 +71,7 @@ export async function startTestServer() {
 export class Client {
   constructor(url, user = null) {
     this.url = url;
+    this.headers = {};
     this.cookies = new Map([['XSRF-TOKEN', 'a'.repeat(64)]]);
     if (user) this.cookies.set('accessToken', generateSessionToken({ userId: String(user._id) }, 'session', 900));
   }
@@ -78,6 +81,7 @@ export class Client {
       method,
       redirect: 'manual',
       headers: {
+        ...this.headers,
         'Content-Type': 'application/json',
         'X-XSRF-TOKEN': this.cookies.get('XSRF-TOKEN') || '',
         Cookie: [...this.cookies].map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('; ')
