@@ -8,6 +8,7 @@ import {
   markConversationRead,
   deleteConversation
 } from '../utils/api';
+import { skipWhileRunning } from '../utils/skipWhileRunning';
 import { ArrowLeft, Send, MessageCircle, BookOpen, RefreshCw, Lock, X, Trash2 } from 'lucide-react';
 
 const Chat = () => {
@@ -56,8 +57,10 @@ const Chat = () => {
   // Poll every 5 seconds, but skip when tab is hidden to save server resources
   useEffect(() => {
     if (!selectedConversationId) return;
+    // A slow reload must not pile up with the next one
+    const poll = skipWhileRunning(() => loadMessages(selectedConversationId, { silent: true }));
     const interval = setInterval(() => {
-      if (!document.hidden) loadMessages(selectedConversationId, { silent: true });
+      if (!document.hidden) void poll(); // loadMessages handles its own errors
     }, 5000);
     return () => clearInterval(interval);
   }, [selectedConversationId]);

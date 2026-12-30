@@ -1,5 +1,5 @@
 /**
- * Remembers recent RSA decryptions.
+ * Remembers recent decryptions (RSA fields and chat messages).
  *
  * Decrypting in pure BigInt takes milliseconds per value and blocks the whole
  * server, and lists need the same values again and again. The ciphertext is
@@ -11,6 +11,7 @@
  * oldest unused entries are dropped once the limit is reached.
  */
 import { decrypt } from './rsa.js';
+import { decryptMessage } from './eccMessageCrypto.js';
 
 const DEFAULT_LIMIT = 20_000_000; // characters, about 20-40 MB
 
@@ -20,12 +21,11 @@ let limit = DEFAULT_LIMIT;
 /** `count`: real decryptions so far. `size`: characters held in the cache. */
 export const decryptStats = { count: 0, size: 0 };
 
-export function cachedDecrypt(ciphertext, privateKey) {
-  const key = `${privateKey.n}|${ciphertext}`;
+function remember(key, compute) {
   let plaintext = cache.get(key);
   if (plaintext === undefined) {
     decryptStats.count += 1;
-    plaintext = decrypt(ciphertext, privateKey);
+    plaintext = compute();
     decryptStats.size += key.length + plaintext.length;
   } else {
     cache.delete(key); // added again below, as the most recently used
@@ -39,6 +39,14 @@ export function cachedDecrypt(ciphertext, privateKey) {
   }
   return plaintext;
 }
+
+/** Same result as decrypt() in rsa.js. */
+export const cachedDecrypt = (ciphertext, privateKey) =>
+  remember(`${privateKey.n}|${ciphertext}`, () => decrypt(ciphertext, privateKey));
+
+/** Same result as decryptMessage() in eccMessageCrypto.js. A failure is not remembered. */
+export const cachedDecryptMessage = (envelope, conversationPrivateKey) =>
+  remember(`${conversationPrivateKey}|${JSON.stringify(envelope)}`, () => decryptMessage(envelope, conversationPrivateKey));
 
 export function clearDecryptCache({ limit: newLimit = DEFAULT_LIMIT } = {}) {
   cache.clear();
