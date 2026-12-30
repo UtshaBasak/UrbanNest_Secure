@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { getMyNotifications, markNotificationRead, markNotificationUnread, markAllNotificationsRead, markAllNotificationsUnread, deleteNotification } from '../utils/api';
+import { getAllMyNotifications, markNotificationRead, markNotificationUnread, markAllNotificationsRead, markAllNotificationsUnread, deleteNotification } from '../utils/api';
 import { Bell, CheckCircle2, ExternalLink, RefreshCw, Trash2, BellOff, Check } from 'lucide-react';
 
 const POLL_MS = 15000; // 15s
@@ -21,9 +21,9 @@ const Notifications = () => {
     const requestId = ++requestIdRef.current;
     try {
       if (!silent) setLoading(true);
-      const res = await getMyNotifications({ unreadOnly });
+      const all = await getAllMyNotifications({ unreadOnly });
       if (requestId !== requestIdRef.current) return; // a newer request superseded this one
-      setItems(res.data.notifications || []);
+      setItems(all);
       setError('');
     } catch (e) {
       if (requestId !== requestIdRef.current) return;

@@ -1,3 +1,5 @@
+import { loadAllPages } from './allPages.js';
+
 const API_BASE_URL = '/api';
 
 const handleResponse = async (response) => {
@@ -178,6 +180,11 @@ export const getPropertiesByOwner = async (ownerId, params = {}) => {
   return handleResponse(response);
 };
 
+export const getAllPropertiesByOwner = (ownerId) => loadAllPages(async (page, limit) => {
+  const { data } = await getPropertiesByOwner(ownerId, { page, limit });
+  return { items: data.properties, total: data.pagination.total };
+});
+
 export const getTopRatedProperties = async (params = {}) => {
   const sp = new URLSearchParams();
   if (params.limit) sp.append('limit', params.limit);
@@ -341,6 +348,11 @@ export const getUserRatings = async (userId, params = {}) => {
   return handleResponse(response);
 };
 
+export const getAllUserRatings = (userId) => loadAllPages(async (page, limit) => {
+  const { data } = await getUserRatings(userId, { page, limit });
+  return { items: data.ratings, total: data.pagination.total };
+});
+
 export const listUserRatings = (userId, params) => getUserRatings(userId, params);
 
 export const getUserRatingSummary = async (userId) => {
@@ -374,6 +386,11 @@ export const getNotifications = async (params = {}) => {
 };
 
 export const getMyNotifications = (params) => getNotifications(params);
+
+export const getAllMyNotifications = (params = {}) => loadAllPages(async (page, limit) => {
+  const { data } = await getNotifications({ ...params, page, limit });
+  return { items: data.notifications, total: data.total };
+});
 
 export const markNotificationRead = async (id) => {
   const response = await fetch(`${API_BASE_URL}/notifications/${id}/read`, { method: 'PUT', credentials: 'include' });
