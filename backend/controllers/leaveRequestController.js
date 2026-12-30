@@ -1,8 +1,7 @@
 import LeaveRequest from '../models/LeaveRequest.js';
 import Booking from '../models/Booking.js';
-import Property from '../models/Property.js';
 import { createNotification } from './notificationController.js';
-import { invalidatePropertyCache } from '../utils/propertyCache.js';
+import { updatePropertyAvailability } from '../utils/bookings.js';
 import { isValidId } from '../utils/validation.js';
 
 const LEAVE_CONDITIONS = ['immediate', 'end_of_month', 'end_of_next_month', 'end_of_current_booking'];
@@ -152,6 +151,9 @@ export const decideLeaveRequest = async (req, res) => {
     // Approve path
     const booking = await Booking.findById(lr.booking._id);
     if (!booking) return res.status(409).json({ message: 'The booking for this request no longer exists' });
+    if (booking.status !== 'approved') {
+      return res.status(409).json({ message: `This booking is already ${booking.status}` });
+    }
 
     let effectiveEndDate = computeEffectiveEndDate(condition, lr.booking);
     // A booking that has not started yet cannot end before its start date
@@ -159,18 +161,19 @@ export const decideLeaveRequest = async (req, res) => {
       effectiveEndDate = new Date(booking.startDate.getTime() + 1);
     }
 
+    // Leaving early can only shorten the stay
+    if (effectiveEndDate > booking.endDate) effectiveEndDate = booking.endDate;
+
     // Apply to the booking first so a failure never leaves the request
-    // marked approved while the booking is unchanged
-    if (!booking.endDate || effectiveEndDate < booking.endDate) {
-      booking.endDate = effectiveEndDate;
-    }
+    // marked approved while the booking is unchanged. The status is checked
+    // again in the update, in case the tenant cancels at this moment.
     const endsNow = effectiveEndDate <= new Date();
-    if (endsNow) booking.status = 'completed';
-    await booking.save();
-    if (endsNow) {
-      await Property.findByIdAndUpdate(booking.property, { availability: 'Available', availabilityStatus: 'Available' });
-      invalidatePropertyCache();
-    }
+    const updated = await Booking.findOneAndUpdate(
+      { _id: booking._id, status: 'approved' },
+      { endDate: effectiveEndDate, ...(endsNow ? { status: 'completed' } : {}) }
+    );
+    if (!updated) return res.status(409).json({ message: 'This booking has just been changed. Please reload.' });
+    if (endsNow) await updatePropertyAvailability(booking.property);
 
     lr.status = 'approved';
     lr.condition = condition;
