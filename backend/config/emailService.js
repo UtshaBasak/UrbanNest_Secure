@@ -58,7 +58,8 @@ export async function sendOtpEmail(toEmail, otp, purpose) {
 
   const mailOptions = {
     from: `"UrbanNest" <${process.env.EMAIL_USER}>`,
-    to: toEmail,
+    // An address object is taken as it is, never parsed into several recipients
+    to: { name: '', address: toEmail },
     subject: `Your OTP for UrbanNest ${label} is here!`,
     html,
   };

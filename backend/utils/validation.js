@@ -35,12 +35,14 @@ export const parsePagination = (query, { defaultLimit = 10, maxLimit = 100 } = {
 export const asString = (value, fallback = '') => (typeof value === 'string' ? value : fallback);
 
 /**
- * Linear-time email shape check (local@domain.tld, no whitespace).
+ * Linear-time shape check for exactly one bare address (local@domain.tld).
+ * Characters that mail software reads as a list, group, comment or display name
+ * are refused, so "a,b@example.com" cannot reach several people.
  * Avoids backtracking regexes such as /^\S+@\S+\.\S+$/, which are slow on
  * crafted input.
  */
 export const isEmailLike = (value) => {
-  if (typeof value !== 'string' || value.length > 254 || /\s/.test(value)) return false;
+  if (typeof value !== 'string' || value.length > 254 || /[\s,;:<>()[\]"\\]/.test(value)) return false;
   const at = value.indexOf('@');
   if (at < 1 || at !== value.lastIndexOf('@')) return false;
   const domain = value.slice(at + 1);

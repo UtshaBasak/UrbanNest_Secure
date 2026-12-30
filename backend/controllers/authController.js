@@ -17,6 +17,7 @@ import { fingerprint, encrypt, decrypt } from '../crypto/rsa.js';
 import { getPublicKey } from '../crypto/keyManager.js';
 import { randomString } from '../crypto/random.js';
 import { issueOtp, consumeOtp } from '../utils/otp.js';
+import { isEmailLike } from '../utils/validation.js';
 
 // ─── Token helpers ───────────────────────────────────────────────────────────
 
@@ -104,6 +105,7 @@ export const sendOtp = async (req, res) => {
     // (forgot-password, change-email, login), so only sign-up codes are issued here
     const validPurposes = ['signup'];
     if (!validPurposes.includes(purpose)) return res.status(400).json({ message: 'Invalid purpose' });
+    if (!isEmailLike(email)) return res.status(400).json({ message: 'Please enter a valid email' });
 
     // Rate limit: max 1 OTP per email+purpose per 60s
     const pubKey = getPublicKey('user-data');
