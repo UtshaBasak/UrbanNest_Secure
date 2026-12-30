@@ -89,14 +89,14 @@ All primitives live in [`backend/crypto/`](backend/crypto) and are implemented b
 
 ### How the pieces fit together
 
-1. **Encryption at rest.** Mongoose `pre('save')` hooks RSA-encrypt PII, property details and notification texts before a document is written. A `post('save')` hook then `$unset`s any plaintext fields, so only ciphertext stays in MongoDB.
+1. **Encryption at rest.** Mongoose `pre('save')` hooks RSA-encrypt PII, property details and notification texts before a document is written. A `post('save')` hook then removes the plain-text copy of every field that has an encrypted one.
 2. **Look-ups without plaintext.** An e-mail address is never stored in the clear. Users are found through a deterministic RSA **fingerprint** of the lower-cased address.
 3. **Password storage.** Passwords are salted with a random 16-byte salt and hashed with SHA-512.
-4. **Session management.** Access tokens (15 min) and refresh tokens (24 h) are issued as `HttpOnly`, `SameSite` cookies (`Secure` in production). Each token carries `iat`, `exp` and a random `jti`, and is authenticated with a CBC-MAC whose key is derived from the server's RSA private key, so only the server can mint one. Refresh tokens are single-use and rotate on every refresh. Tokens are bound to the client IP (enforced in production), are blocklisted on logout, and stop working when the password changes.
-5. **Account protection.** Accounts lock for 30 minutes after 5 failed logins, and every refused login gets the same answer, so the login page does not reveal which emails have an account. OTPs expire after 10 minutes, are stored only as salted SHA-512 hashes, are destroyed after 5 wrong guesses, and email-change codes are bound to the requesting account. Passwords expire after 90 days: the account can then only read data until the password is changed. Auth and password-check endpoints are rate-limited.
+4. **Session management.** Access tokens (15 min) and refresh tokens (24 h) are issued as `HttpOnly`, `SameSite` cookies (`Secure` in production). An access token carries `iat`, `exp` and a random `jti`, and is authenticated with a CBC-MAC whose key is derived from the server's RSA private key, so only the server can mint one. A refresh token is a random string that the server looks up in its database, where its expiry is stored; it works once and is replaced on every refresh. Sessions are bound to the client IP (enforced in production), end on logout, and stop working when the password changes.
+5. **Account protection.** Accounts lock for 30 minutes after 5 failed logins, and every refused login gets the same answer, so the login page does not reveal which emails have an account. OTPs expire after 10 minutes, are stored only as a SHA-512 hash together with their purpose and account (without a random salt), are destroyed after 5 wrong guesses, and email-change codes are bound to the requesting account. Passwords expire after 90 days: the account can then only read data until the password is changed. Auth and password-check endpoints are rate-limited.
 6. **Request hardening.** Helmet security headers with a strict Content Security Policy, double-submit CSRF tokens on every state-changing request, a CORS allow-list, request validation with `express-validator`, user input wrapped in `$eq` so it can never become a MongoDB query operator, and HTTPS redirection in production.
 7. **Key separation.** Separate key pairs are used for user data, OTPs and sessions.
-8. **Privacy by default.** Public listings and profiles never include email addresses, phone numbers or who is renting a property. Signed-in users see an owner's contact details; a tenant's details are shown only to owners they have a booking with.
+8. **Privacy by default.** Public listings and profiles never include email addresses, phone numbers or who is renting a property. Signed-in users see an owner's contact details; a tenant's details are shown only to owners they have sent a booking request to. The owner sees them in the request itself, so also while it is still pending.
 
 ## Tech stack
 
@@ -114,7 +114,11 @@ All primitives live in [`backend/crypto/`](backend/crypto) and are implemented b
 UrbanNest_Secure/
 ├── .github/
 │   ├── dependabot.yml          # Weekly dependency updates (npm + Actions)
-│   └── workflows/              # Tests, linting and security scanning
+│   └── workflows/
+│       ├── gitguardian.yml     # Secret scan
+│       ├── lint.yml            # Super-Linter for JSON and workflow files
+│       ├── pr-agent.yml        # Review comments on the owner's pull requests
+│       └── test.yml            # Backend and frontend tests, ESLint, build
 ├── backend/
 │   ├── config/                 # Env loader, MongoDB connection, e-mail service
 │   ├── controllers/            # Route handlers (auth, properties, bookings, chat, ...)
@@ -127,10 +131,12 @@ UrbanNest_Secure/
 │   │   ├── migrations/         # One-off data migrations
 │   │   └── maintenance/        # Diagnostic and debugging utilities
 │   ├── test/                   # Backend tests (node --test)
+│   ├── utils/                  # Shared helpers (one-time codes, bookings, deletion, validation, ...)
 │   ├── app.js                  # Express app: middleware and routes
 │   └── server.js               # Entry point: database, keys, HTTP port
 ├── frontend/
 │   ├── public/                 # Static assets (logo, favicon)
+│   ├── test/                   # Frontend tests (node --test)
 │   └── src/
 │       ├── components/         # Navbar, route guards, search
 │       ├── context/            # Auth and theme providers
@@ -145,8 +151,11 @@ UrbanNest_Secure/
 ### Prerequisites
 
 - **Node.js 22.13 or later** (22.x), or 24 or later, and npm
-- **MongoDB**, either a local instance or a [MongoDB Atlas](https://www.mongodb.com/atlas) cluster
-- An **SMTP account** for OTP e-mails. Gmail needs an [App Password](https://support.google.com/accounts/answer/185833).
+- **MongoDB**, either a local instance or a [MongoDB Atlas](https://www.mongodb.com/atlas) cluster.
+  A replica set (Atlas always is one) is recommended: only there is the deletion of an account or
+  listing all-or-nothing. A standalone server works too.
+- A **Gmail account** with an [App Password](https://support.google.com/accounts/answer/185833) for
+  OTP e-mails. Other mail providers are not supported.
 
 ### 1. Clone the repository
 
@@ -174,14 +183,15 @@ Then edit `.env` in the **repository root**:
 | Variable | Required | Description |
 | :--- | :---: | :--- |
 | `MONGO_URI` | ✅ | MongoDB connection string |
-| `EMAIL_USER` | ✅ | SMTP / Gmail address that sends OTP e-mails |
-| `EMAIL_PASS` | ✅ | SMTP password or Gmail App Password |
-| `PORT` | | API port (default `5000`) |
-| `NODE_ENV` | | `development` or `production` |
+| `EMAIL_USER` | ✅ | Gmail address that sends OTP e-mails |
+| `EMAIL_PASS` | ✅ | Gmail App Password |
+| `PORT` | | API port (default `5000`). `npm run dev` expects `5000`; for another port, also change the proxy in `frontend/vite.config.js` |
+| `NODE_ENV` | | `development` or `production`. **Set `production` on a real server**: otherwise cookies are not `Secure`, HTTPS is not enforced and every website origin is allowed |
 | `CLIENT_URL` | | Frontend origin added to the CORS allow-list |
 | `ADMIN_EMAIL` | | Admin account e-mail, used by `create-admin` and promoted to admin on login |
 | `ADMIN_PASSWORD` | | Initial admin password for `create-admin` (12+ characters with upper and lower case, a digit and a symbol) |
 | `ADMIN_NAME` | | Display name for the admin account |
+| `ADMIN_PHONE` | | Phone number for the admin account (default `+1234567890`) |
 
 > Encryption keys are generated automatically on first start and stored in MongoDB. You don't need to create any key files.
 
@@ -217,7 +227,7 @@ Run from the **repository root**:
 | `npm run dev` | Start the API and the web app together |
 | `npm run dev:backend` / `npm run dev:frontend` | Start one side only |
 | `npm run build` | Build the frontend for production (`frontend/dist`) |
-| `npm start` | Start the API in production mode |
+| `npm start` | Start the API without auto-reload. For production, also set `NODE_ENV=production` |
 | `npm run lint` | Lint the frontend |
 | `npm test` | Run the frontend and backend tests (see [Running the tests](#running-the-tests)) |
 | `npm run create-admin` | Create or promote the administrator account |
@@ -282,6 +292,9 @@ npm run build
 NODE_ENV=production npm start
 ```
 
+In PowerShell, run `$env:NODE_ENV = 'production'` first and then `npm start`. `npm start` alone does
+not turn on production mode.
+
 When `NODE_ENV=production`:
 
 - cookies are `Secure` and `SameSite=Strict`
@@ -289,7 +302,8 @@ When `NODE_ENV=production`:
   `x-forwarded-proto`). The redirect only ever goes to the site's own host (`CLIENT_URL` or,
   on Render, the service's own hostname), never to a host named by the request.
   With your own domain, set `CLIENT_URL` to its `https://` address
-- requests from origins outside the CORS allow-list are rejected
+- pages on origins outside the CORS allow-list cannot read the API's answers. The browser enforces
+  this; the CSRF token is what stops such pages from changing anything
 
 ## Security notes and limitations
 
@@ -298,6 +312,7 @@ This project is for learning, and the trade-offs are documented on purpose:
 - **Hand-rolled cryptography is not production-grade.** The implementations show how the algorithms work, but they have not been audited and are not constant-time. A real deployment should use vetted libraries such as Node's `crypto` module or libsodium.
 - **RSA keys are 512-bit by default** so key generation in pure `BigInt` stays fast. That size is far below modern recommendations (≥ 2048-bit). The size is set in `initializeAllKeys()` in [`keyManager.js`](backend/crypto/keyManager.js).
 - **Encryption keys live in the same database as the data.** Private keys are wrapped with a key derived from the server ECC key, which is stored alongside them, so anyone with full database access can recover them. A production system would keep keys in a KMS or HSM. Key rotation exists in [`keyManager.js`](backend/crypto/keyManager.js) but is not exposed, because rotating the user-data key would also require re-encrypting all PII and recomputing email fingerprints.
+- **Not everything is encrypted.** Images, review and rating comments, and the messages sent with booking and leave requests are stored as plain text.
 - **Some decrypted text stays in server memory.** Decryption in pure `BigInt` is slow, so recent results, including chat messages, are kept in a size-limited cache. It is never written to disk.
 - **Random numbers come from the operating system** (`crypto.getRandomValues`). This is the one piece that is not hand-written: keys are only safe if they cannot be predicted, and code alone cannot produce true randomness. Every cipher, hash and authentication code in the app is the project's own code.
 - **Passwords use one round of salted SHA-512.** That's fine for the exercise, but production systems should use a slow, memory-hard KDF such as Argon2id, scrypt or bcrypt.

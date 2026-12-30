@@ -7,7 +7,8 @@ export const MAX_OTP_ATTEMPTS = 5;
 
 export const generateOtp = () => randomDigits(6);
 
-// OTPs are stored only as a salted SHA-512 digest
+// OTPs are stored only as a SHA-512 digest. The purpose and account are part of
+// the input, but there is no random salt.
 const hashOtp = (otp, emailFingerprint, purpose) => sha512Hex(`${purpose}|${emailFingerprint}|${String(otp)}`);
 
 /**

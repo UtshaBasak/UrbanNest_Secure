@@ -1,5 +1,5 @@
 {
-  "watch": ["controllers", "routes", "models", "middleware", "config", "crypto", "server.js"],
+  "watch": ["controllers", "routes", "models", "middleware", "config", "crypto", "utils", "app.js", "server.js"],
   "ext": "js,mjs,json",
   "ignore": ["node_modules", "*.log", "*.tmp", ".env", "keys/", "uploads/"],
   "delay": 2000
