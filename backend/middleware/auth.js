@@ -2,6 +2,9 @@ import User from '../models/User.js';
 import BlockedToken from '../models/BlockedToken.js';
 import { verifySessionToken } from '../crypto/sessionToken.js';
 
+// Runs on every request, so leave out the photo, which can be megabytes.
+// Controllers that return it load it themselves.
+const WITHOUT_PHOTO = '-password -profileImage';
 const CHANGE_PASSWORD_ROUTE = '/api/users/change-password';
 
 /**
@@ -65,7 +68,7 @@ export const authenticateToken = async (req, res, next) => {
       }
     }
 
-    const user = await User.findOne({ _id: { $eq: String(decoded.userId) } }).select('-password');
+    const user = await User.findOne({ _id: { $eq: String(decoded.userId) } }).select(WITHOUT_PHOTO);
 
     if (!user || !user.isActive) {
       return res.status(401).json({ message: 'Invalid token or user not found.' });
@@ -106,7 +109,7 @@ export const optionalAuth = async (req, res, next) => {
     const decoded = verifySessionToken(token, 'session');
     if (decoded.purpose || !decoded.userId) return next();
     if (decoded.ip && decoded.ip !== (req.ip || '') && process.env.NODE_ENV === 'production') return next();
-    const user = await User.findOne({ _id: { $eq: String(decoded.userId) } }).select('-password');
+    const user = await User.findOne({ _id: { $eq: String(decoded.userId) } }).select(WITHOUT_PHOTO);
     if (user && user.isActive && !isIssuedBeforePasswordChange(decoded, user)) {
       req.user = user;
       req.tokenData = decoded;
