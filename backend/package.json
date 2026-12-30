@@ -6,7 +6,7 @@
   "main": "server.js",
   "type": "module",
   "engines": {
-    "node": ">=20.19"
+    "node": "^22.13.0 || >=24"
   },
   "scripts": {
     "start": "node server.js",
