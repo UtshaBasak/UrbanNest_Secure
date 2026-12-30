@@ -163,13 +163,10 @@ export const getMyConversations = async (req, res) => {
         // Attempt 2: RSA/AES hybrid envelope — base64 string (starts with 'ey')
         if (decrypted === null && /^ey[A-Za-z0-9+/]{20,}={0,2}$/.test(convObj.lastMessage)) {
           try {
-            const privKey = getPrivateKey('user-data');
             const payload = JSON.parse(Buffer.from(convObj.lastMessage, 'base64').toString('utf8'));
             // Only proceed if it looks like our RSA-hybrid format
             if (payload && payload.iv && payload.key && payload.data) {
-              const crypto = await import('crypto');
-              // Inline minimal RSA-AES-CBC decrypt (avoids importing rsaDataEncryption which may not exist)
-              // We'll just mark it as encrypted and skip for now — the RSA module handles this
+              // This old format is no longer supported, so only say that it is encrypted
               decrypted = '[Encrypted message]';
             }
           } catch (e) {
@@ -234,7 +231,7 @@ export const getConversationMessages = async (req, res) => {
           return msgObj;
         }
         try {
-          // DECRYPT using from-scratch ECC (ecc.js + sha512.js + AES-GCM)
+          // DECRYPT using from-scratch ECC (ecc.js + sha512.js + aesGcm.js)
           msgObj.text = decryptMessage(msgObj.encryptedEnvelope, conversationKey);
         } catch (err) {
           console.error('[Chat] Decryption failed for message', msgObj._id, err.message);
