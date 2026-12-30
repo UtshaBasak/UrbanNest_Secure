@@ -15,7 +15,7 @@ import {
   Heart
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { getUser, getPropertiesByOwner, createUserRating, canRateUser, canViewTenantContact, getMyFavourites, addFavourite, removeFavourite, createConversation } from '../utils/api';
+import { getUser, getAllPropertiesByOwner, createUserRating, canRateUser, canViewTenantContact, getMyFavourites, addFavourite, removeFavourite, createConversation } from '../utils/api';
 
 const UserProfile = () => {
   const { id } = useParams();
@@ -134,8 +134,8 @@ const UserProfile = () => {
       if (fetchedUser?.role === 'owner') {
         try {
           const ownerId = fetchedUser._id || fetchedUser.id;
-          const propertiesResponse = await getPropertiesByOwner(ownerId);
-          if (!isCancelled()) setProperties(propertiesResponse.data.properties || []);
+          const all = await getAllPropertiesByOwner(ownerId);
+          if (!isCancelled()) setProperties(all);
         } catch (error) {
           console.error('Error fetching properties:', error);
           if (!isCancelled()) setProperties([]);

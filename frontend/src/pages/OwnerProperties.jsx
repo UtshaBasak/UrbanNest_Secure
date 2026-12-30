@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { getPropertiesByOwner } from '../utils/api';
+import { getAllPropertiesByOwner } from '../utils/api';
 import { MapPin, Star } from 'lucide-react';
 
 const badge = (status) => {
@@ -27,8 +27,8 @@ const OwnerProperties = () => {
         setLoading(true);
         setError('');
         setProperties([]);
-        const res = await getPropertiesByOwner(id);
-        if (!cancelled) setProperties(res.data.properties || []);
+        const all = await getAllPropertiesByOwner(id);
+        if (!cancelled) setProperties(all);
       } catch (e) {
         if (!cancelled) setError('Failed to fetch properties');
       } finally {

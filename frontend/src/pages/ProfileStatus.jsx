@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { getPropertiesByOwner, getUserRatingSummary, listUserRatings } from '../utils/api';
+import { getAllPropertiesByOwner, getUserRatingSummary, getAllUserRatings } from '../utils/api';
 import { MapPin, ChevronRight, Star } from 'lucide-react';
 
 const Section = ({ title, children }) => (
@@ -31,14 +31,14 @@ const ProfileStatus = () => {
         // Skip property, booking, and rating data for admin users
         if (!isAdmin) {
           if (isOwner) {
-            propsIdx = tasks.push(getPropertiesByOwner(user._id || user.id)) - 1;
+            propsIdx = tasks.push(getAllPropertiesByOwner(user._id || user.id)) - 1;
           }
           ratingIdx = tasks.push(getUserRatingSummary(user._id || user.id)) - 1;
-          ratingsListIdx = tasks.push(listUserRatings(user._id || user.id)) - 1;
+          ratingsListIdx = tasks.push(getAllUserRatings(user._id || user.id)) - 1;
         }
         
         const res = await Promise.allSettled(tasks);
-        if (propsIdx > -1) setOwnerProps(res[propsIdx].status === 'fulfilled' ? (res[propsIdx].value.data.properties || []) : []);
+        if (propsIdx > -1) setOwnerProps(res[propsIdx].status === 'fulfilled' ? res[propsIdx].value : []);
         if (ratingIdx > -1) {
           const def = { owner: { avg: 0, count: 0 }, tenant: { avg: 0, count: 0 } };
           if (res[ratingIdx].status === 'fulfilled') {
@@ -48,7 +48,7 @@ const ProfileStatus = () => {
           }
         }
         if (ratingsListIdx > -1) {
-          setUserRatings(res[ratingsListIdx].status === 'fulfilled' ? (res[ratingsListIdx].value.data.ratings || []) : []);
+          setUserRatings(res[ratingsListIdx].status === 'fulfilled' ? res[ratingsListIdx].value : []);
         }
       } finally {
         setLoading(false);

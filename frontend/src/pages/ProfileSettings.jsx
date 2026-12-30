@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getPropertiesByOwner, deleteCurrentUser, apiChangeEmail, apiConfirmEmailChange, apiToggle2FA } from '../utils/api';
+import { getAllPropertiesByOwner, deleteCurrentUser, apiChangeEmail, apiConfirmEmailChange, apiToggle2FA } from '../utils/api';
 import { Save, Building2, Edit, Eye, Mail, Shield, Lock, AlertCircle, CheckCircle, KeyRound, X } from 'lucide-react';
 
 const ProfileSettings = () => {
@@ -43,7 +43,7 @@ const ProfileSettings = () => {
 
   useEffect(() => {
     if (isOwner && userId) {
-      getPropertiesByOwner(userId).then(res => setOwnerProps(res.data.properties || [])).catch(() => setOwnerProps([]));
+      getAllPropertiesByOwner(userId).then(setOwnerProps).catch(() => setOwnerProps([]));
     } else {
       setOwnerProps([]);
     }

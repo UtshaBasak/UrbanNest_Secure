@@ -282,7 +282,8 @@ export const searchUsers = async (req, res) => {
     // Fetch a broad set, decrypt, filter in-memory (plaintext PII not in DB)
     const query = { isActive: true };
     if (['owner', 'tenant', 'admin'].includes(role)) query.role = role;
-    const rawUsers = await User.find(query).limit(500);
+    // Photos are large, so load them only for the users that are returned
+    const rawUsers = await User.find(query).select('-profileImage');
     const searchLower = q.trim().toLowerCase();
     const users = (await mapWithoutBlocking(rawUsers, u => u.getDecryptedData({ contact: isAdmin })))
       .filter(u =>
@@ -291,6 +292,9 @@ export const searchUsers = async (req, res) => {
       )
       .slice(0, 20)
       .map(u => (isAdmin ? u : toPublicUser(u)));
+    const photos = new Map((await User.find({ _id: { $in: users.map(u => u._id) } }).select('profileImage').lean())
+      .map(u => [String(u._id), u.profileImage]));
+    for (const user of users) user.profileImage = photos.get(String(user._id)) || '';
     res.json({ data: { users } });
   } catch (error) {
     console.error('Search users error:', error);
