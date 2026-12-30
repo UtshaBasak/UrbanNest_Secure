@@ -104,6 +104,17 @@ const sanitizeForViewer = (property, viewer) => {
   return p;
 };
 
+// A hidden listing is only shown to its owner, admins and tenants with a booking
+const mayView = async (property, viewer) => {
+  if (property.isActive !== false) return true;
+  if (!viewer) return false;
+  const ownerId = String(property.owner?._id || property.owner || '');
+  if (viewer.role === 'admin' || String(viewer._id) === ownerId) return true;
+  return Boolean(await Booking.exists({
+    tenant: viewer._id, property: property._id, status: { $in: ['pending', 'approved', 'completed'] }
+  }));
+};
+
 // Fields a client may set on a property; everything else (owner, propertyId,
 // encrypted blobs, timestamps) is controlled by the server.
 const EDITABLE_FIELDS = ['title', 'description', 'location', 'latitude', 'longitude',
@@ -339,54 +350,55 @@ export const getTopRatedProperties = async (req, res) => {
   }
 };
 
+// Answer with one listing, its rating and (for the owner and admins) its tenant
+const sendProperty = async (req, res, propertyDoc) => {
+  if (!propertyDoc || !(await mayView(propertyDoc, req.user))) {
+    return res.status(404).json({ message: 'Property not found' });
+  }
+
+  // Compute currentTenant for this property
+  const now = new Date();
+  let activeBooking = await Booking.findOne({
+    property: propertyDoc._id,
+    startDate: { $lte: now },
+    endDate: { $gt: now },
+    status: { $in: ['approved', 'completed'] }
+  }).populate('tenant', 'nameEncrypted isEncrypted');
+
+  // If no active booking, check for approved future booking
+  if (!activeBooking) {
+    activeBooking = await Booking.findOne({
+      property: propertyDoc._id,
+      startDate: { $gt: now },
+      status: 'approved'
+    }).sort({ startDate: 1 }).populate('tenant', 'nameEncrypted isEncrypted');
+  }
+
+  const property = propertyDoc.toJSON();
+  if (activeBooking && activeBooking.tenant) {
+    const tenantDecrypted = typeof activeBooking.tenant.toJSON === 'function' ? activeBooking.tenant.toJSON() : activeBooking.tenant;
+    property.currentTenant = { id: activeBooking.tenant._id, name: tenantDecrypted.name || '[Encrypted]' };
+  }
+
+  // Add rating information
+  const reviewAggregation = await ratingStatsFor([propertyDoc._id]);
+
+  property.averageRating = reviewAggregation[0]?.averageRating || 0;
+  property.totalReviews = reviewAggregation[0]?.totalReviews || 0;
+
+  res.json({
+    data: {
+      property: sanitizeForViewer(property, req.user)
+    }
+  });
+};
+
 // @desc Get single property
 // @route GET /api/properties/:id
 // @access Public
 export const getProperty = async (req, res) => {
   try {
-    const propertyDoc = await Property.findById(req.params.id)
-      .populate('owner', OWNER_FIELDS);
-
-    if (!propertyDoc) {
-      return res.status(404).json({ message: 'Property not found' });
-    }
-
-    // Compute currentTenant for this property
-    const now = new Date();
-    let activeBooking = await Booking.findOne({
-      property: propertyDoc._id,
-      startDate: { $lte: now },
-      endDate: { $gt: now },
-      status: { $in: ['approved', 'completed'] }
-    }).populate('tenant', 'nameEncrypted isEncrypted');
-
-    // If no active booking, check for approved future booking
-    if (!activeBooking) {
-      activeBooking = await Booking.findOne({
-        property: propertyDoc._id,
-        startDate: { $gt: now },
-        status: 'approved'
-      }).sort({ startDate: 1 }).populate('tenant', 'nameEncrypted isEncrypted');
-    }
-
-    const property = propertyDoc.toJSON();
-    if (activeBooking && activeBooking.tenant) {
-      const tenantDecrypted = typeof activeBooking.tenant.toJSON === 'function' ? activeBooking.tenant.toJSON() : activeBooking.tenant;
-      property.currentTenant = { id: activeBooking.tenant._id, name: tenantDecrypted.name || '[Encrypted]' };
-    }
-
-    // Add rating information
-    const reviewAggregation = await ratingStatsFor([propertyDoc._id]);
-
-    property.averageRating = reviewAggregation[0]?.averageRating || 0;
-    property.totalReviews = reviewAggregation[0]?.totalReviews || 0;
-
-    res.json({
-      data: {
-        property: sanitizeForViewer(property, req.user)
-      }
-    });
-
+    await sendProperty(req, res, await Property.findById(req.params.id).populate('owner', OWNER_FIELDS));
   } catch (error) {
     console.error('Get property error:', error);
     res.status(500).json({ message: 'Server error while fetching property' });
@@ -398,49 +410,7 @@ export const getProperty = async (req, res) => {
 // @access Public
 export const getPropertyByPropertyId = async (req, res) => {
   try {
-    const propertyDoc = await Property.findOne({ propertyId: asString(req.params.propertyId) })
-      .populate('owner', OWNER_FIELDS);
-
-    if (!propertyDoc) {
-      return res.status(404).json({ message: 'Property not found' });
-    }
-
-    // Compute currentTenant for this property
-    const now = new Date();
-    let activeBooking = await Booking.findOne({
-      property: propertyDoc._id,
-      startDate: { $lte: now },
-      endDate: { $gt: now },
-      status: { $in: ['approved', 'completed'] }
-    }).populate('tenant', 'nameEncrypted isEncrypted');
-
-    // If no active booking, check for approved future booking
-    if (!activeBooking) {
-      activeBooking = await Booking.findOne({
-        property: propertyDoc._id,
-        startDate: { $gt: now },
-        status: 'approved'
-      }).sort({ startDate: 1 }).populate('tenant', 'nameEncrypted isEncrypted');
-    }
-
-    const property = propertyDoc.toJSON();
-    if (activeBooking && activeBooking.tenant) {
-      const tenantDecrypted = typeof activeBooking.tenant.toJSON === 'function' ? activeBooking.tenant.toJSON() : activeBooking.tenant;
-      property.currentTenant = { id: activeBooking.tenant._id, name: tenantDecrypted.name || '[Encrypted]' };
-    }
-
-    // Add rating information
-    const reviewAggregation = await ratingStatsFor([propertyDoc._id]);
-
-    property.averageRating = reviewAggregation[0]?.averageRating || 0;
-    property.totalReviews = reviewAggregation[0]?.totalReviews || 0;
-
-    res.json({
-      data: {
-        property: sanitizeForViewer(property, req.user)
-      }
-    });
-
+    await sendProperty(req, res, await Property.findOne({ propertyId: asString(req.params.propertyId) }).populate('owner', OWNER_FIELDS));
   } catch (error) {
     console.error('Get property by propertyId error:', error);
     res.status(500).json({ message: 'Server error while fetching property' });
