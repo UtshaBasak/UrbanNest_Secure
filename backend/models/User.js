@@ -5,6 +5,9 @@ import { sha512Hex, generateSalt } from '../crypto/sha512.js';
 import { isEmailLike } from '../utils/validation.js';
 import { wipeEncryptedPlaintext } from '../utils/plaintext.js';
 
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOCK_MS = 30 * 60 * 1000;
+
 const userSchema = new mongoose.Schema({
   // ── Plaintext PII fields ──────────────────────────────────────────────────
   // These are NEVER returned in DB queries (select:false) and are immediately
@@ -142,25 +145,41 @@ userSchema.methods.isLocked = function () {
   return this.lockUntil && this.lockUntil > new Date();
 };
 
-userSchema.methods.incrementLoginAttempts = async function () {
-  if (this.lockUntil && this.lockUntil <= new Date()) {
-    this.failedLoginAttempts = 1;
-    this.lockUntil = null;
-  } else {
-    this.failedLoginAttempts = (this.failedLoginAttempts || 0) + 1;
-    if (this.failedLoginAttempts >= 5) {
-      this.lockUntil = new Date(Date.now() + 30 * 60 * 1000);
-    }
-  }
-  await this.save();
+/**
+ * Count a login attempt before its password is checked, in one database step,
+ * so attempts that arrive together cannot overwrite each other's count. The
+ * fifth attempt sets the lock; a correct password then clears it again.
+ * Returns false when the account is already locked.
+ */
+userSchema.methods.countLoginAttempt = async function () {
+  const now = new Date();
+  const attempts = {
+    // An expired lock starts a new count
+    $cond: [{ $ne: [{ $ifNull: ['$lockUntil', null] }, null] }, 1, { $add: [{ $ifNull: ['$failedLoginAttempts', 0] }, 1] }]
+  };
+  const { modifiedCount } = await this.constructor.updateOne(
+    { _id: this._id, $or: [{ lockUntil: null }, { lockUntil: { $lte: now } }] },
+    [
+      { $set: { failedLoginAttempts: attempts } },
+      {
+        $set: {
+          lockUntil: {
+            $cond: [
+              { $gte: ['$failedLoginAttempts', MAX_LOGIN_ATTEMPTS] },
+              new Date(now.getTime() + LOCK_MS),
+              null
+            ]
+          }
+        }
+      }
+    ],
+    { updatePipeline: true }
+  );
+  return modifiedCount === 1;
 };
 
 userSchema.methods.resetLoginAttempts = async function () {
-  if (this.failedLoginAttempts !== 0 || this.lockUntil) {
-    this.failedLoginAttempts = 0;
-    this.lockUntil = null;
-    await this.save();
-  }
+  await this.constructor.updateOne({ _id: this._id }, { failedLoginAttempts: 0, lockUntil: null });
 };
 
 userSchema.methods.isPasswordExpired = function () {

@@ -280,15 +280,15 @@ export const login = async (req, res) => {
     user = await User.findOne({ emailFingerprint: fp }).select('+password +passwordSalt +failedLoginAttempts +lockUntil +twoFactorEnabled +isEmailVerified +passwordChangedAt');
     if (!user || !user.isActive) return res.status(401).json({ message: 'Invalid credentials' });
 
-    // Account lockout check
-    if (user.isLocked()) {
-      const remaining = Math.ceil((user.lockUntil - Date.now()) / 60000);
+    // Account lockout check; also counts this attempt
+    if (!(await user.countLoginAttempt())) {
+      const { lockUntil } = await User.findById(user._id).select('+lockUntil');
+      const remaining = Math.max(1, Math.ceil((lockUntil - Date.now()) / 60000));
       return res.status(423).json({ message: `Account locked due to too many failed attempts. Try again in ${remaining} minute(s).`, locked: true, remainingMinutes: remaining });
     }
 
     const isPasswordValid = await user.comparePassword(password);
     if (!isPasswordValid) {
-      await user.incrementLoginAttempts();
       return res.status(401).json({ message: 'Invalid credentials' });
     }
 
