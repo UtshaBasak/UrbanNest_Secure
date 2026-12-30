@@ -1,5 +1,6 @@
 import Notification from '../models/Notification.js';
 import { parsePagination } from '../utils/validation.js';
+import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
 
 // Create a notification
 export const createNotification = async ({ user, title, message, link = '', meta = {} }) => {
@@ -16,10 +17,11 @@ export const getMyNotifications = async (req, res) => {
     const filter = { user: req.user._id };
     if (String(unreadOnly) === 'true') filter.read = false;
 
-    const notifications = await Notification.find(filter)
+    const docs = await Notification.find(filter)
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit);
+    const notifications = await mapWithoutBlocking(docs, (n) => n.toJSON());
 
     const total = await Notification.countDocuments(filter);
 

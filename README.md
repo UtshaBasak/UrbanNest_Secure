@@ -89,7 +89,7 @@ All primitives live in [`backend/crypto/`](backend/crypto) and are implemented b
 
 ### How the pieces fit together
 
-1. **Encryption at rest.** Mongoose `pre('save')` hooks RSA-encrypt PII before a document is written. A `post('save')` hook then `$unset`s any plaintext fields, so only ciphertext stays in MongoDB.
+1. **Encryption at rest.** Mongoose `pre('save')` hooks RSA-encrypt PII, property details and notification texts before a document is written. A `post('save')` hook then `$unset`s any plaintext fields, so only ciphertext stays in MongoDB.
 2. **Look-ups without plaintext.** An e-mail address is never stored in the clear. Users are found through a deterministic RSA **fingerprint** of the lower-cased address.
 3. **Password storage.** Passwords are salted with a random 16-byte salt and hashed with SHA-512.
 4. **Session management.** Access tokens (15 min) and refresh tokens (24 h) are issued as `HttpOnly`, `SameSite` cookies (`Secure` in production). Each token carries `iat`, `exp` and a random `jti`, and is authenticated with a CBC-MAC whose key is derived from the server's RSA private key, so only the server can mint one. Refresh tokens are single-use and rotate on every refresh. Tokens are bound to the client IP (enforced in production), are blocklisted on logout, and stop working when the password changes.
