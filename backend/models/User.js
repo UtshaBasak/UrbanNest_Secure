@@ -226,4 +226,6 @@ userSchema.methods.toJSON = function () {
   return this.getDecryptedData();
 };
 
+userSchema.index({ role: 1, isActive: 1, createdAt: -1, _id: -1 });
+
 export default mongoose.model('User', userSchema);

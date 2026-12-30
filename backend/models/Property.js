@@ -326,4 +326,7 @@ propertySchema.methods.toJSON = function () {
 propertySchema.index({ 'coordinates.latitude': 1, 'coordinates.longitude': 1 });
 propertySchema.index({ availabilityStatus: 1 });
 
+propertySchema.index({ isActive: 1, createdAt: -1, _id: -1 });
+propertySchema.index({ owner: 1, isActive: 1, createdAt: -1, _id: -1 });
+
 export default mongoose.model('Property', propertySchema);

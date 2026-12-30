@@ -34,4 +34,6 @@ const reviewSchema = new mongoose.Schema({
 // Prevent duplicate reviews
 reviewSchema.index({ tenant: 1, property: 1 }, { unique: true });
 
+reviewSchema.index({ property: 1, isPublic: 1, createdAt: -1 });
+
 export default mongoose.model('Review', reviewSchema);
