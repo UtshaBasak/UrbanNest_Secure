@@ -161,8 +161,8 @@ const UserProfile = () => {
         if (!currentUser || !id) { setCanViewPhone(false); return; }
         if (String(curId) === String(id)) { setCanViewPhone(true); return; }
         if (user?.role !== 'tenant') { setCanViewPhone(false); return; }
-        const res = await canViewTenantContact(id);
-        if (!cancelled) setCanViewPhone(!!res.data?.canView);
+        const canView = await canViewTenantContact(id);
+        if (!cancelled) setCanViewPhone(canView);
       } catch {
         if (!cancelled) setCanViewPhone(false);
       }
