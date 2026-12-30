@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, MapPin, Star, Users, Building2, ChevronRight, Home as HomeIcon, Plus } from 'lucide-react';
 import { getProperties, getTopRatedProperties, getSuggestedProperties, getProperty } from '../utils/api';
+import { loadTopRated } from '../utils/topRated';
 import { useAuth } from '../context/AuthContext';
 
 const Home = () => {
@@ -77,26 +78,7 @@ const Home = () => {
           setFeaturedProperties(list.slice(0, 6));
         } else {
           // Fallback: fetch top-rated properties for guests
-          const response = await getTopRatedProperties({ limit: 100, minReviews: 1 });
-          const list = Array.isArray(response.data?.properties) ? response.data.properties : [];
-          if (list.length === 0) {
-            setFeaturedProperties([]);
-            return;
-          }
-          // Compute max rating using averageRating, fallback to rating
-          const getAvg = (p) => (typeof p.averageRating === 'number' ? p.averageRating : (typeof p.rating === 'number' ? p.rating : null));
-          const ratings = list.map(getAvg).filter((v) => typeof v === 'number');
-          if (ratings.length === 0) {
-            setFeaturedProperties([]);
-            return;
-          }
-          const max = Math.max(...ratings);
-          const eps = 1e-6;
-          const maxRated = list.filter((p) => {
-            const r = getAvg(p);
-            return typeof r === 'number' && Math.abs(r - max) < eps;
-          }).slice(0, 6);
-          setFeaturedProperties(maxRated);
+          setFeaturedProperties(await loadTopRated(getTopRatedProperties));
         }
       } catch (error) {
         console.error('Error fetching featured/suggested properties:', error);
