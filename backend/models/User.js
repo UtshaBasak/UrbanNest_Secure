@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
-import { encrypt, decrypt, fingerprint } from '../crypto/rsa.js';
+import { encrypt, fingerprint } from '../crypto/rsa.js';
+import { cachedDecrypt as decrypt } from '../crypto/decryptCache.js';
 import { getPublicKey, getPrivateKey } from '../crypto/keyManager.js';
 import { sha512Hex, generateSalt } from '../crypto/sha512.js';
 import { isEmailLike } from '../utils/validation.js';
@@ -190,15 +191,17 @@ userSchema.methods.isPasswordExpired = function () {
 /**
  * Decrypt PII from the encrypted fields and return a sanitised plain object.
  * Sensitive auth fields and raw encrypted blobs are stripped from the result.
+ * Pass `{ contact: false }` where the email and phone are not shown, so they
+ * are not decrypted for nothing.
  */
-userSchema.methods.getDecryptedData = function () {
+userSchema.methods.getDecryptedData = function ({ contact = true } = {}) {
   const obj = this.toObject();
   if (this.isEncrypted) {
     try {
       const privKey = getPrivateKey('user-data');
       if (this.nameEncrypted)  obj.name  = decrypt(this.nameEncrypted,  privKey);
-      if (this.emailEncrypted) obj.email = decrypt(this.emailEncrypted, privKey);
-      if (this.phoneEncrypted) obj.phone = decrypt(this.phoneEncrypted, privKey);
+      if (contact && this.emailEncrypted) obj.email = decrypt(this.emailEncrypted, privKey);
+      if (contact && this.phoneEncrypted) obj.phone = decrypt(this.phoneEncrypted, privKey);
     } catch (e) {
       console.error('[User] Decryption error:', e.message);
     }
