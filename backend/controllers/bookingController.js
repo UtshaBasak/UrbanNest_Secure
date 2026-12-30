@@ -5,6 +5,7 @@ import User from '../models/User.js';
 import LeaveRequest from '../models/LeaveRequest.js';
 import { createNotification } from './notificationController.js';
 import { isValidId, parsePagination } from '../utils/validation.js';
+import { rentTotal } from '../utils/rent.js';
 import { findConflicts, describePeriods, withPropertyLock, updatePropertyAvailability, releaseEndedStays } from '../utils/bookings.js';
 
 // @desc Create booking request
@@ -60,13 +61,8 @@ export const createBooking = async (req, res) => {
     if (end <= start) {
       return res.status(400).json({ message: 'End date must be after start date' });
     }
-    const msPerDay = 1000 * 60 * 60 * 24;
-    const daysRaw = Math.ceil((end - start) / msPerDay);
-    const days = Math.max(daysRaw, 1);
-
     const propDecrypted = typeof property.getDecryptedData === 'function' ? property.getDecryptedData() : property.toJSON();
-    const propertyPrice = propDecrypted.price || 0;
-    const totalAmount = propertyPrice * days;
+    const totalAmount = rentTotal(propDecrypted.price || 0, start, end);
 
     // Check for conflicts with approved bookings
     const conflictingBookings = await findConflicts(propertyId, start, end);
