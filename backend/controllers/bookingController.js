@@ -5,6 +5,7 @@ import LeaveRequest from '../models/LeaveRequest.js';
 import { createNotification } from './notificationController.js';
 import { invalidatePropertyCache } from '../utils/propertyCache.js';
 import { isValidId, parsePagination } from '../utils/validation.js';
+import { findConflicts, describePeriods, withPropertyLock } from '../utils/bookings.js';
 
 // Helper function to check if property is currently occupied
 const isPropertyCurrentlyOccupied = async (propertyId) => {
@@ -91,38 +92,11 @@ export const createBooking = async (req, res) => {
     const totalAmount = propertyPrice * days;
 
     // Check for conflicts with approved bookings
-    const conflictingBookings = await Booking.find({
-      property: { $eq: propertyId },
-      status: 'approved',
-      $or: [
-        // Case 1: Existing booking starts during new booking period
-        {
-          startDate: { $gte: start, $lt: end }
-        },
-        // Case 2: Existing booking ends during new booking period
-        {
-          endDate: { $gt: start, $lte: end }
-        },
-        // Case 3: Existing booking completely encompasses new booking
-        {
-          startDate: { $lte: start },
-          endDate: { $gte: end }
-        },
-        // Case 4: New booking completely encompasses existing booking
-        {
-          startDate: { $gte: start },
-          endDate: { $lte: end }
-        }
-      ]
-    });
+    const conflictingBookings = await findConflicts(propertyId, start, end);
 
     if (conflictingBookings.length > 0) {
-      const conflictDates = conflictingBookings.map(cb =>
-        `${new Date(cb.startDate).toLocaleDateString()} - ${new Date(cb.endDate).toLocaleDateString()}`
-      ).join(', ');
-
       return res.status(400).json({
-        message: `Cannot create booking request due to conflicts with approved bookings: ${conflictDates}`,
+        message: `Cannot create booking request due to conflicts with approved bookings: ${describePeriods(conflictingBookings)}`,
         conflictingBookings: conflictingBookings.map(cb => ({
           id: cb._id,
           startDate: cb.startDate,
@@ -253,63 +227,39 @@ export const updateBookingStatus = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    // Only pending requests can be decided
-    if (booking.status !== 'pending') {
-      return res.status(400).json({ message: `Cannot change a booking that is already ${booking.status}` });
-    }
-
-    booking.status = status;
-    if (status === 'rejected' && rejectionReason) {
-      booking.rejectionReason = rejectionReason;
-    }
-
-    // Check for booking conflicts if approving
-    if (status === 'approved') {
-      // Find all approved bookings for the same property
-      const conflictingBookings = await Booking.find({
-        property: booking.property._id,
-        status: 'approved',
-        _id: { $ne: booking._id }, // Exclude current booking
-        $or: [
-          // Case 1: Existing booking starts during new booking period
-          {
-            startDate: { $gte: booking.startDate, $lt: booking.endDate }
-          },
-          // Case 2: Existing booking ends during new booking period
-          {
-            endDate: { $gt: booking.startDate, $lte: booking.endDate }
-          },
-          // Case 3: Existing booking completely encompasses new booking
-          {
-            startDate: { $lte: booking.startDate },
-            endDate: { $gte: booking.endDate }
-          },
-          // Case 4: New booking completely encompasses existing booking
-          {
-            startDate: { $gte: booking.startDate },
-            endDate: { $lte: booking.endDate }
-          }
-        ]
-      });
-
-      if (conflictingBookings.length > 0) {
-        const conflictDates = conflictingBookings.map(cb =>
-          `${new Date(cb.startDate).toLocaleDateString()} - ${new Date(cb.endDate).toLocaleDateString()}`
-        ).join(', ');
-
-        return res.status(400).json({
-          message: `Cannot approve booking due to date conflicts with existing approved bookings: ${conflictDates}`,
-          conflictingBookings: conflictingBookings.map(cb => ({
-            id: cb._id,
-            startDate: cb.startDate,
-            endDate: cb.endDate,
-            tenant: cb.tenant
-          }))
-        });
+    // Decide on one booking of a property at a time. Without the lock, two
+    // overlapping requests approved together would both pass the check.
+    const refusal = await withPropertyLock(booking.property._id, async () => {
+      // Read the status again: it may have changed while waiting for the lock
+      const { status: currentStatus } = await Booking.findById(booking._id).select('status') || {};
+      // Only pending requests can be decided
+      if (currentStatus !== 'pending') {
+        return { message: `Cannot change a booking that is already ${currentStatus || 'deleted'}` };
       }
-    }
 
-    await booking.save();
+      if (status === 'approved') {
+        const conflicts = await findConflicts(booking.property._id, booking.startDate, booking.endDate, booking._id);
+        if (conflicts.length > 0) {
+          return {
+            message: `Cannot approve booking due to date conflicts with existing approved bookings: ${describePeriods(conflicts)}`,
+            conflictingBookings: conflicts.map(cb => ({
+              id: cb._id,
+              startDate: cb.startDate,
+              endDate: cb.endDate,
+              tenant: cb.tenant
+            }))
+          };
+        }
+      }
+
+      booking.status = status;
+      if (status === 'rejected' && rejectionReason) {
+        booking.rejectionReason = rejectionReason;
+      }
+      await booking.save();
+      return null;
+    });
+    if (refusal) return res.status(400).json(refusal);
 
     // Update property availability if approved
     if (status === 'approved') {

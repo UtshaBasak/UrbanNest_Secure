@@ -117,6 +117,12 @@ const propertySchema = new mongoose.Schema({
   isActive: {
     type: Boolean,
     default: true
+  },
+  // Held for a moment while a booking is being decided (utils/bookings.js)
+  bookingLock: {
+    type: { token: String, expiresAt: Date },
+    default: undefined,
+    select: false
   }
 }, {
   timestamps: true
