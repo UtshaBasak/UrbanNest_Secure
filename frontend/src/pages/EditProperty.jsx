@@ -94,8 +94,9 @@ const EditProperty = () => {
         title: form.title,
         description: form.description,
         location: form.location,
-        latitude,
-        longitude,
+        // null removes a saved coordinate; undefined would leave it unchanged
+        latitude: latitude ?? null,
+        longitude: longitude ?? null,
         price,
         type: form.type,
         availabilityStatus: form.availabilityStatus,

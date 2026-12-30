@@ -516,7 +516,11 @@ export const updateProperty = async (req, res) => {
 
     // For encrypted updates, we need to set fields on the document and save
     // (not use findByIdAndUpdate, which bypasses pre-save hooks)
-    Object.assign(property, pickEditable(req.body));
+    const changes = pickEditable(req.body);
+    Object.assign(property, changes);
+    // The stored list is always empty (the real one is encrypted), so Mongoose
+    // cannot see that an empty list is a change
+    if (changes.amenities !== undefined) property.markModified('amenities');
 
     await property.save();
     invalidatePropertyCache();

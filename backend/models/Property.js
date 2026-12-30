@@ -195,6 +195,16 @@ propertySchema.pre('save', async function () {
       this.amenitiesEncrypted = encrypt(JSON.stringify(this.amenities), pubKey);
       // Keep amenities array empty in DB — the encrypted blob has the real data
       this.amenities = [];
+    } else if (this.isModified('amenities')) {
+      this.amenitiesEncrypted = '';
+    }
+
+    // A field set to null was cleared, so its encrypted copy has to go as well
+    for (const field of encryptableFields) {
+      if (this.isModified(field) && this[field] === null) {
+        this[`${field}Encrypted`] = '';
+        this[field] = undefined;
+      }
     }
 
     this.isEncrypted = true;
