@@ -8,6 +8,7 @@
  * are cleared whenever a property or its availability changes.
  */
 export const LIST_TTL_MS = 30 * 1000;
+const MAX_LISTS = 50; // there is one per page and sort order
 const cache = new Map(); // key -> { promise }
 
 export function getCachedList(key, load) {
@@ -32,6 +33,7 @@ export function getCachedList(key, load) {
     }
   );
   cache.set(key, entry);
+  if (cache.size > MAX_LISTS) cache.delete(cache.keys().next().value);
   return entry.promise;
 }
 
