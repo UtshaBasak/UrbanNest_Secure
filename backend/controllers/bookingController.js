@@ -252,12 +252,12 @@ export const updateBookingStatus = async (req, res) => {
         }
       }
 
-      booking.status = status;
-      if (status === 'rejected' && rejectionReason) {
-        booking.rejectionReason = rejectionReason;
-      }
-      await booking.save();
-      return null;
+      // The tenant can cancel without the lock, so check the status again in
+      // the update itself
+      const changes = { status };
+      if (status === 'rejected' && rejectionReason) changes.rejectionReason = rejectionReason;
+      const decided = await Booking.findOneAndUpdate({ _id: booking._id, status: 'pending' }, changes, { runValidators: true });
+      return decided ? null : { message: 'This booking has just been changed. Please reload.' };
     });
     if (refusal) return res.status(400).json(refusal);
 
@@ -360,13 +360,18 @@ export const cancelBooking = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    if (booking.status !== 'pending' && booking.status !== 'approved') {
+    // One conditional update, so a decision made at the same moment is neither
+    // overwritten nor missed. It returns the booking as it was before.
+    const previous = await Booking.findOneAndUpdate(
+      { _id: booking._id, status: { $in: ['pending', 'approved'] } },
+      { status: 'cancelled' },
+      { returnDocument: 'before' }
+    );
+    if (!previous) {
       return res.status(400).json({ message: 'Booking cannot be cancelled' });
     }
-
-    const wasApproved = booking.status === 'approved';
     booking.status = 'cancelled';
-    await booking.save();
+    const wasApproved = previous.status === 'approved';
 
     // Update property availability if it was an approved booking
     if (wasApproved) {
