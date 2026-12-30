@@ -50,4 +50,10 @@ const leaveRequestSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// One open leave request per booking, also when requests arrive together
+leaveRequestSchema.index(
+  { booking: 1 },
+  { name: 'one_pending_leave_request', unique: true, partialFilterExpression: { status: 'pending' } }
+);
+
 export default mongoose.model('LeaveRequest', leaveRequestSchema);

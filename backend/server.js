@@ -1,13 +1,16 @@
 // Must be the first import so env vars are set before other modules load
 import './config/env.js';
 import { createApp } from './app.js';
-import connectDB from './config/db.js';
+import connectDB, { createIndexes } from './config/db.js';
 import { initializeAllKeys } from './crypto/keyManager.js';
 
 // Connect to database and initialize encryption keys
 const startServer = async () => {
   await connectDB();
   await initializeAllKeys();
+  for (const problem of await createIndexes()) {
+    console.error(`[Database] Index not created for ${problem}`);
+  }
 };
 
 const app = createApp();

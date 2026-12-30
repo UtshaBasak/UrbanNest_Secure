@@ -3,7 +3,7 @@ import Review from '../models/Review.js';
 import Property from '../models/Property.js';
 import Booking from '../models/Booking.js';
 import mongoose from 'mongoose';
-import { isValidId, parsePagination } from '../utils/validation.js';
+import { isValidId, parsePagination, isDuplicateError } from '../utils/validation.js';
 
 // A tenant can review once their stay has started (approved or completed)
 const reviewableBookingFilter = (tenantId, propertyId) => ({
@@ -72,6 +72,9 @@ export const createReview = async (req, res) => {
     });
 
   } catch (error) {
+    if (isDuplicateError(error)) {
+      return res.status(400).json({ message: 'You have already reviewed this property' });
+    }
     console.error('Create review error:', error);
     res.status(500).json({ message: 'Server error while creating review' });
   }

@@ -31,6 +31,9 @@ export const parsePagination = (query, { defaultLimit = 10, maxLimit = 100 } = {
   return { page, limit, skip: (page - 1) * limit };
 };
 
+/** True when a unique index refused a document because it exists already. */
+export const isDuplicateError = (error) => error?.code === 11000;
+
 /** Returns the value only if it is a string (query params can arrive as arrays). */
 export const asString = (value, fallback = '') => (typeof value === 'string' ? value : fallback);
 

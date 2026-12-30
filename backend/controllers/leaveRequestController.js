@@ -2,7 +2,7 @@ import LeaveRequest from '../models/LeaveRequest.js';
 import Booking from '../models/Booking.js';
 import { createNotification } from './notificationController.js';
 import { updatePropertyAvailability } from '../utils/bookings.js';
-import { isValidId } from '../utils/validation.js';
+import { isValidId, isDuplicateError } from '../utils/validation.js';
 
 const LEAVE_CONDITIONS = ['immediate', 'end_of_month', 'end_of_next_month', 'end_of_current_booking'];
 
@@ -79,6 +79,9 @@ export const createLeaveRequest = async (req, res) => {
 
     res.status(201).json({ message: 'Leave request submitted', data: { leaveRequest: lr } });
   } catch (error) {
+    if (isDuplicateError(error)) {
+      return res.status(400).json({ message: 'There is already a pending leave request for this booking' });
+    }
     console.error('createLeaveRequest error:', error);
     res.status(500).json({ message: 'Server error while creating leave request' });
   }

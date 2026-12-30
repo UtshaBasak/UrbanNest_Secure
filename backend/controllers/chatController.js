@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import Conversation from '../models/Conversation.js';
+import Conversation, { conversationKey } from '../models/Conversation.js';
 import Message from '../models/Message.js';
 import Property from '../models/Property.js';
 import User from '../models/User.js';
@@ -9,7 +9,7 @@ import { encryptMessage } from '../crypto/eccMessageCrypto.js';
 import { cachedDecrypt as rsaDecrypt, cachedDecryptMessage as decryptMessage } from '../crypto/decryptCache.js';
 import { getPrivateKey, getPublicKey } from '../crypto/keyManager.js';
 import { encrypt as rsaEncrypt } from '../crypto/rsa.js';
-import { isValidId } from '../utils/validation.js';
+import { isValidId, isDuplicateError } from '../utils/validation.js';
 import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
 
 // Conversation private keys are stored RSA-encrypted ("rsa:<ciphertext>") so a
@@ -105,10 +105,19 @@ export const createConversation = async (req, res) => {
       return res.json({ data: { conversation: existingConversation } });
     }
 
-    const conversation = await Conversation.create({
-      participants: normalizedParticipantIds,
-      property: propertyId || null
-    });
+    const uniqueKey = conversationKey(normalizedParticipantIds, propertyId);
+    let conversation;
+    try {
+      conversation = await Conversation.create({
+        participants: normalizedParticipantIds,
+        property: propertyId || null,
+        uniqueKey
+      });
+    } catch (error) {
+      // Another request has just created it: use that one
+      if (!isDuplicateError(error)) throw error;
+      return res.json({ data: { conversation: await Conversation.findOne({ uniqueKey }) } });
+    }
 
     res.status(201).json({ data: { conversation } });
   } catch (error) {

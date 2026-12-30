@@ -14,6 +14,9 @@ const ConversationSchema = new mongoose.Schema(
       ref: 'Property',
       default: null
     },
+    // The same for both participants and the listing, whoever starts the chat.
+    // Missing on conversations from before it was added.
+    uniqueKey: { type: String },
     lastMessage: {
       type: String,
       trim: true,
@@ -32,11 +35,12 @@ const ConversationSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-    // Never serialize the conversation key pair
+    // Never serialize the conversation key pair or the lookup key
     toJSON: {
       transform: (doc, ret) => {
         delete ret.eccPrivateKey;
         delete ret.eccPublicKey;
+        delete ret.uniqueKey;
         return ret;
       }
     }
@@ -44,5 +48,13 @@ const ConversationSchema = new mongoose.Schema(
 );
 
 ConversationSchema.index({ participants: 1, property: 1 });
+// A unique index on `participants` itself would allow each user only one chat
+ConversationSchema.index(
+  { uniqueKey: 1 },
+  { unique: true, partialFilterExpression: { uniqueKey: { $type: 'string' } } }
+);
+
+export const conversationKey = (participantIds, propertyId) =>
+  [...participantIds.map(String).sort(), propertyId ? String(propertyId) : 'none'].join(':');
 
 export default mongoose.model('Conversation', ConversationSchema);
