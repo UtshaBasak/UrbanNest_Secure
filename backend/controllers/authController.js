@@ -471,7 +471,7 @@ export const logout = async (req, res) => {
     // Delete refresh token from DB
     const refreshTokenStr = req.cookies.refreshToken;
     if (refreshTokenStr) {
-      await RefreshToken.deleteOne({ token: refreshTokenStr });
+      await RefreshToken.deleteOne({ token: { $eq: refreshTokenStr } });
     }
     clearAuthCookies(res);
     res.json({ message: 'Logout successful' });
