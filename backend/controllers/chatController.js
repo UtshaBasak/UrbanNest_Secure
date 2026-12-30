@@ -38,20 +38,24 @@ const normalizeIds = (ids) => ids.map((id) => String(id));
 // ─── Ensure a conversation has an ECC key pair ────────────────────────────────
 // Called before encrypting the first message in a conversation.
 // If no key pair exists yet, generates one and persists it.
+// Both updates only apply while the stored key is still the one we read, so two
+// first messages sent together cannot replace each other's key.
 async function ensureConversationECCKeys(conversation) {
-  if (conversation.eccPublicKey && conversation.eccPrivateKey) {
+  const stored = conversation.eccPrivateKey;
+  if (conversation.eccPublicKey && stored) {
     // Wrap a legacy plaintext key the first time we touch the conversation
-    if (!conversation.eccPrivateKey.startsWith(WRAPPED_PREFIX)) {
-      conversation.eccPrivateKey = wrapPrivateKey(conversation.eccPrivateKey);
-      await conversation.save();
+    if (!stored.startsWith(WRAPPED_PREFIX)) {
+      await Conversation.updateOne({ _id: conversation._id, eccPrivateKey: stored }, { eccPrivateKey: wrapPrivateKey(stored) });
     }
     return conversation; // already has keys
   }
   const pair = generateECCKeyPair();
-  conversation.eccPublicKey  = pair.publicKey;   // { x: string, y: string }
-  conversation.eccPrivateKey = wrapPrivateKey(pair.privateKey);
-  await conversation.save();
-  return conversation;
+  await Conversation.updateOne(
+    { _id: conversation._id, eccPrivateKey: null },
+    { eccPublicKey: pair.publicKey, eccPrivateKey: wrapPrivateKey(pair.privateKey) } // public key: { x: string, y: string }
+  );
+  // Use whichever key was stored first
+  return Conversation.findById(conversation._id);
 }
 
 // ─── createConversation ───────────────────────────────────────────────────────
