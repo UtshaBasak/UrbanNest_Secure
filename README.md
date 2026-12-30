@@ -14,7 +14,7 @@ Owners list properties, tenants book and review them, and every piece of persona
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose%209-47A248?logo=mongodb&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
-[![CodeQL](https://github.com/UtshaBasak/UrbanNest_Secure/actions/workflows/codeql.yml/badge.svg)](https://github.com/UtshaBasak/UrbanNest_Secure/actions/workflows/codeql.yml)
+[![CodeQL](https://github.com/UtshaBasak/UrbanNest_Secure/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/UtshaBasak/UrbanNest_Secure/actions/workflows/github-code-scanning/codeql)
 
 </div>
 
