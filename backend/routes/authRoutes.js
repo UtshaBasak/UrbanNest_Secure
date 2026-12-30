@@ -15,6 +15,7 @@ import {
   resetPassword,
 } from '../controllers/authController.js';
 import { authenticateToken } from '../middleware/auth.js';
+import { sensitiveLimiter } from '../middleware/rateLimit.js';
 
 const router = express.Router();
 
@@ -56,6 +57,6 @@ router.post('/logout', logout);
 // Protected routes
 router.get('/me', authenticateToken, getCurrentUser);
 router.put('/me', authenticateToken, updateProfileValidation, updateCurrentUser);
-router.delete('/me', authenticateToken, deleteCurrentUser);
+router.delete('/me', sensitiveLimiter, authenticateToken, deleteCurrentUser);
 
 export default router;
