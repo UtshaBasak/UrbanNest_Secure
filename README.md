@@ -179,12 +179,14 @@ Then edit `.env` in the **repository root**:
 | `NODE_ENV` | | `development` or `production` |
 | `CLIENT_URL` | | Frontend origin added to the CORS allow-list |
 | `ADMIN_EMAIL` | | Admin account e-mail, used by `create-admin` and promoted to admin on login |
-| `ADMIN_PASSWORD` | | Initial admin password for `create-admin` |
+| `ADMIN_PASSWORD` | | Initial admin password for `create-admin` (12+ characters with upper and lower case, a digit and a symbol) |
 | `ADMIN_NAME` | | Display name for the admin account |
 
 > Encryption keys are generated automatically on first start and stored in MongoDB. You don't need to create any key files.
 
 ### 4. Create an administrator (optional)
+
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` first. There is no default login.
 
 ```bash
 npm run create-admin

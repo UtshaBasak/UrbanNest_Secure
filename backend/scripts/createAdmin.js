@@ -4,21 +4,37 @@ import connectDB from '../config/db.js';
 import User from '../models/User.js';
 import { fingerprint } from '../crypto/rsa.js';
 import { initializeAllKeys, getPublicKey } from '../crypto/keyManager.js';
+import { validatePasswordPolicy } from '../utils/passwordPolicy.js';
+import { isEmailLike } from '../utils/validation.js';
 
 /**
  * Creates (or promotes) the administrator account.
  *
- * Credentials are read from ADMIN_EMAIL / ADMIN_PASSWORD in the root `.env`
- * and fall back to development defaults. Always set your own values before
- * running this against a shared or production database.
+ * Credentials are read from ADMIN_EMAIL / ADMIN_PASSWORD in the root `.env`.
+ * There are no defaults: a built-in login would be known to everyone.
  *
  * Usage: npm run create-admin   (from backend/)
  */
-const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'admin@gmail.com').toLowerCase();
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const ADMIN_NAME = process.env.ADMIN_NAME || 'Admin User';
 
+const settingsProblems = () => {
+  const problems = [];
+  if (!isEmailLike(ADMIN_EMAIL)) problems.push('ADMIN_EMAIL must be a valid email address');
+  for (const rule of validatePasswordPolicy(ADMIN_PASSWORD)) problems.push(`ADMIN_PASSWORD: ${rule}`);
+  return problems;
+};
+
 const createAdminUser = async () => {
+  const problems = settingsProblems();
+  if (problems.length > 0) {
+    console.error('Set the admin login in .env first:');
+    for (const problem of problems) console.error(`- ${problem}`);
+    process.exitCode = 1;
+    return;
+  }
+
   try {
     await connectDB();
     // Keys must be loaded before fingerprinting or encrypting any PII
@@ -49,9 +65,6 @@ const createAdminUser = async () => {
 
       await adminUser.save();
       console.log('Admin user created successfully:', ADMIN_EMAIL);
-      if (!process.env.ADMIN_PASSWORD) {
-        console.warn('Using the default development password. Change it after first login.');
-      }
     }
 
     console.log('Admin setup completed');
