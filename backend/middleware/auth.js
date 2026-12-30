@@ -2,6 +2,8 @@ import User from '../models/User.js';
 import BlockedToken from '../models/BlockedToken.js';
 import { verifySessionToken } from '../crypto/sessionToken.js';
 
+const CHANGE_PASSWORD_ROUTE = '/api/users/change-password';
+
 /**
  * Simple token hashing without built-in crypto.
  * Used for blocklist lookups.
@@ -72,6 +74,12 @@ export const authenticateToken = async (req, res, next) => {
     // Tokens issued before the last password change are no longer valid
     if (isIssuedBeforePasswordChange(decoded, user)) {
       return res.status(401).json({ message: 'Session expired. Please log in again.', expired: true });
+    }
+
+    // With an expired password the account is read-only until it is changed
+    const isRead = req.method === 'GET' || req.method === 'HEAD';
+    if (!isRead && user.isPasswordExpired() && req.baseUrl + req.path !== CHANGE_PASSWORD_ROUTE) {
+      return res.status(403).json({ message: 'Your password has expired. Please change it first.', passwordExpired: true });
     }
 
     req.user = user;
