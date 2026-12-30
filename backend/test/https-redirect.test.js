@@ -30,6 +30,6 @@ test('every API route redirects plain HTTP to HTTPS', async () => {
 
 test('an unknown Host is never used as a redirect target', async () => {
   const res = await plainHttp('/api/health', 'evil.example.net');
-  assert.equal(res.statusCode, 400);
-  assert.equal(res.headers.location, undefined);
+  assert.equal(res.statusCode, 302);
+  assert.equal(res.headers.location, 'https://rent.example.com/api/health');
 });

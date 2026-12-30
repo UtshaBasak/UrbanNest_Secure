@@ -70,11 +70,10 @@ export function createApp() {
   // The target comes from our own list, never from the Host header the client
   // sent, so a forged header cannot redirect a visitor to another site.
   if (process.env.NODE_ENV === 'production') {
-    const ownHosts = [...allowedOrigins.map((origin) => URL.parse(origin)?.host), process.env.RENDER_EXTERNAL_HOSTNAME];
+    const ownHosts = [process.env.RENDER_EXTERNAL_HOSTNAME, ...allowedOrigins.map((origin) => URL.parse(origin)?.host)].filter(Boolean);
     app.use((req, res, next) => {
       if (req.get('x-forwarded-proto') === 'https') return next();
-      const host = ownHosts.find((own) => own && own === req.get('host'));
-      if (!host) return res.status(400).json({ message: 'Please use HTTPS' });
+      const host = ownHosts.find((own) => own === req.get('host')) || ownHosts[0];
       res.redirect(`https://${host}${req.originalUrl}`);
     });
   }
