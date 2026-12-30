@@ -18,7 +18,7 @@ async function decryptedPage(find, Model, query, { skip, limit }, matches) {
     const [docs, total] = await Promise.all([newestFirst.skip(skip).limit(limit), Model.countDocuments(query)]);
     return { paged: await decryptAll(docs), total };
   }
-  const found = (await decryptAll(await newestFirst)).filter(matches);
+  const found = (await decryptAll(await newestFirst)).filter((item) => matches(item));
   return { paged: found.slice(skip, skip + limit), total: found.length };
 }
 
