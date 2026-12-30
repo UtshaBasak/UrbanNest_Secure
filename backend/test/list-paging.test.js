@@ -76,5 +76,5 @@ test('after one listing changes, loading all listings decrypts only that change'
 
 test('the number of cached lists is limited', async () => {
   for (let i = 0; i < 200; i++) await getCachedList(`page ${i}`, async () => []);
-  assert.ok(cachedListCount() <= 50);
+  assert.ok(cachedListCount() <= 8);
 });
