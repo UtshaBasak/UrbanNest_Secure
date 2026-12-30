@@ -276,13 +276,13 @@ export const getUser = async (req, res) => {
 export const searchUsers = async (req, res) => {
   try {
     const q = asString(req.query.q);
-    const role = asString(req.query.role);
+    // Our own constant, never the text from the request
+    const role = ['owner', 'tenant', 'admin'].find((name) => name === req.query.role);
     if (q.trim().length < 2) return res.status(400).json({ message: 'Search query must be at least 2 characters' });
     const isAdmin = req.user?.role === 'admin';
     // Fetch a broad set, decrypt, filter in-memory (plaintext PII not in DB)
     const query = { isActive: true };
-    if (['owner', 'tenant', 'admin'].includes(role)) query.role = role;
-    if (query.role) query.role = { $eq: String(query.role) };
+    if (role) query.role = role;
     // Photos are large, so load them only for the users that are returned
     const rawUsers = await User.find(query).select('-profileImage');
     const searchLower = q.trim().toLowerCase();
