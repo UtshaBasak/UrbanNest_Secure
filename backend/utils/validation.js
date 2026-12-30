@@ -31,6 +31,16 @@ export const parsePagination = (query, { defaultLimit = 10, maxLimit = 100 } = {
   return { page, limit, skip: (page - 1) * limit };
 };
 
+/**
+ * Middleware: responds 400 if one of the named body fields is present but not a
+ * string. Missing fields are left to the route, which has its own message.
+ */
+export const requireStrings = (...fields) => (req, res, next) => {
+  const wrong = fields.find((field) => req.body?.[field] !== undefined && typeof req.body[field] !== 'string');
+  if (wrong) return res.status(400).json({ message: `${wrong} must be text` });
+  next();
+};
+
 /** True when a unique index refused a document because it exists already. */
 export const isDuplicateError = (error) => error?.code === 11000;
 

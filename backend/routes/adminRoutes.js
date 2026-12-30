@@ -11,6 +11,7 @@ import {
 } from '../controllers/adminController.js';
 import { authenticateToken, authorize } from '../middleware/auth.js';
 import { withCurrentAvailability } from '../utils/bookings.js';
+import { validateIds } from '../utils/validation.js';
 
 const router = express.Router();
 
@@ -28,13 +29,13 @@ router.get('/tenants', getTenants);
 
 // Property management
 router.get('/properties', withCurrentAvailability, getProperties);
-router.delete('/properties/:id', deletePropertyById);
+router.delete('/properties/:id', validateIds('id'), deletePropertyById);
 
 // User management
-router.delete('/users/:id', deleteUserById);
+router.delete('/users/:id', validateIds('id'), deleteUserById);
 
 // Review management
 router.get('/reviews', getAllReviews);
-router.delete('/reviews/:id', deleteReviewById);
+router.delete('/reviews/:id', validateIds('id'), deleteReviewById);
 
 export default router;

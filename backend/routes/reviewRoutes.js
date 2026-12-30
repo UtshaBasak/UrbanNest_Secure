@@ -39,6 +39,7 @@ router.get('/my-properties', authenticateToken, authorize('owner'), getMyPropert
 
 router.put('/:id', 
   authenticateToken, 
+  validateIds('id'),
   authorize('tenant'), 
   reviewValidation, 
   updateReview
@@ -46,6 +47,7 @@ router.put('/:id',
 
 router.delete('/:id', 
   authenticateToken, 
+  validateIds('id'),
   authorize('tenant', 'admin'), 
   deleteReview
 );

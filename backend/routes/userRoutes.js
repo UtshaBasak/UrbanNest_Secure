@@ -19,10 +19,11 @@ import {
 } from '../controllers/userController.js';
 import { authenticateToken, optionalAuth, authorize } from '../middleware/auth.js';
 import { sensitiveLimiter } from '../middleware/rateLimit.js';
-import { validateIds } from '../utils/validation.js';
+import { validateIds, requireStrings } from '../utils/validation.js';
 import { withCurrentAvailability } from '../utils/bookings.js';
 
 const router = express.Router();
+router.use(requireStrings('password', 'newEmail', 'currentPassword', 'newPassword'));
 
 // Validation rules
 const statusUpdateValidation = [
