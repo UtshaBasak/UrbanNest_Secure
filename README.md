@@ -80,7 +80,7 @@ All primitives live in [`backend/crypto/`](backend/crypto) and are implemented b
 | [`ecc.js`](backend/crypto/ecc.js) | secp256k1 elliptic-curve arithmetic, key pairs and ECDH shared secrets |
 | [`eccMessageCrypto.js`](backend/crypto/eccMessageCrypto.js) | ECIES for chat: ephemeral ECDH + SHA-512 KDF + AES-256-GCM |
 | [`aesGcm.js`](backend/crypto/aesGcm.js) | AES-256 block cipher and GCM mode (encryption with tamper detection) for chat messages |
-| [`sha512.js`](backend/crypto/sha512.js) | SHA-512 hash and random salt generation |
+| [`sha512.js`](backend/crypto/sha512.js) | SHA-512 hash (a variant, see [limitations](#security-notes-and-limitations)) and random salt generation |
 | [`cbc_mac.js`](backend/crypto/cbc_mac.js) | CBC-MAC built on SHA-512 for integrity checks |
 | [`sessionToken.js`](backend/crypto/sessionToken.js) | Session tokens: payload + length-prefixed CBC-MAC tag under a server-only key |
 | [`random.js`](backend/crypto/random.js) | Keys, salts, OTPs and IDs drawn from the platform CSPRNG (`crypto.getRandomValues`) |
@@ -310,6 +310,7 @@ When `NODE_ENV=production`:
 This project is for learning, and the trade-offs are documented on purpose:
 
 - **Hand-rolled cryptography is not production-grade.** The implementations show how the algorithms work, but they have not been audited and are not constant-time. A real deployment should use vetted libraries such as Node's `crypto` module or libsodium.
+- **The SHA-512 here is a variant.** Two of its 80 round constants differ from the standard, so its results do not match other SHA-512 tools. It is used the same way everywhere, so the app works, but this variant has never been reviewed by experts. The constants must stay as they are: stored passwords and keys depend on them.
 - **RSA keys are 512-bit by default** so key generation in pure `BigInt` stays fast. That size is far below modern recommendations (≥ 2048-bit). The size is set in `initializeAllKeys()` in [`keyManager.js`](backend/crypto/keyManager.js).
 - **Encryption keys live in the same database as the data.** Private keys are wrapped with a key derived from the server ECC key, which is stored alongside them, so anyone with full database access can recover them. A production system would keep keys in a KMS or HSM. Key rotation exists in [`keyManager.js`](backend/crypto/keyManager.js) but is not exposed, because rotating the user-data key would also require re-encrypting all PII and recomputing email fingerprints.
 - **Not everything is encrypted.** Images, review and rating comments, and the messages sent with booking and leave requests are stored as plain text.
