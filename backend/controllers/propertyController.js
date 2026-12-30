@@ -469,6 +469,7 @@ export const createProperty = async (req, res) => {
 
     const propertyData = {
       ...pickEditable(req.body),
+      bookedBySystem: false,
       propertyId,
       owner: req.user._id
     };
@@ -517,6 +518,10 @@ export const updateProperty = async (req, res) => {
     // For encrypted updates, we need to set fields on the document and save
     // (not use findByIdAndUpdate, which bypasses pre-save hooks)
     const changes = pickEditable(req.body);
+    // The form always sends the status, so only a different one is a choice
+    if (changes.availabilityStatus !== undefined && changes.availabilityStatus !== property.availabilityStatus) {
+      property.bookedBySystem = false;
+    }
     Object.assign(property, changes);
     // The stored list is always empty (the real one is encrypted), so Mongoose
     // cannot see that an empty list is a change

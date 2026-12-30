@@ -13,10 +13,13 @@ import {
 } from '../controllers/propertyController.js';
 import { authenticateToken, optionalAuth, authorize, checkOwnership } from '../middleware/auth.js';
 import { validateIds } from '../utils/validation.js';
+import { withCurrentAvailability } from '../utils/bookings.js';
 import Property from '../models/Property.js';
 
 
 const router = express.Router();
+
+router.get(/.*/, withCurrentAvailability);
 
 // Suggested properties for logged-in user
 router.get('/suggested', authenticateToken, getSuggestedProperties);

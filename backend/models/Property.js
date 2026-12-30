@@ -118,6 +118,9 @@ const propertySchema = new mongoose.Schema({
     type: Boolean,
     default: true
   },
+  // True when the app set "Booked" for a stay, false when the owner chose the
+  // status. Missing on listings from before this was recorded.
+  bookedBySystem: Boolean,
   // Held for a moment while a booking is being decided (utils/bookings.js)
   bookingLock: {
     type: { token: String, expiresAt: Date },
@@ -292,6 +295,7 @@ propertySchema.methods.getDecryptedData = function () {
       console.error('[Property] Decryption error:', e.message);
     }
   }
+  delete obj.bookedBySystem;
   // Strip encrypted blobs from response
   delete obj.titleEncrypted;
   delete obj.descriptionEncrypted;

@@ -10,6 +10,7 @@ import {
   deleteReviewById
 } from '../controllers/adminController.js';
 import { authenticateToken, authorize } from '../middleware/auth.js';
+import { withCurrentAvailability } from '../utils/bookings.js';
 
 const router = express.Router();
 
@@ -26,7 +27,7 @@ router.get('/owners', getOwners);
 router.get('/tenants', getTenants);
 
 // Property management
-router.get('/properties', getProperties);
+router.get('/properties', withCurrentAvailability, getProperties);
 router.delete('/properties/:id', deletePropertyById);
 
 // User management
