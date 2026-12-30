@@ -255,8 +255,24 @@ export const getAllReviews = async (req, res) => {
 
     // Build search query for property reviews
     const searchQuery = search.trim();
-    const propertyReviewQuery = {};
-    const userRatingQuery = {};
+    let propertyReviewQuery = {};
+    let userRatingQuery = {};
+
+    // Without a search, find out which entries of the combined list belong on
+    // this page before loading and decrypting them. Entries on this page are
+    // among the newest `skip + limit` of their own collection.
+    if (!searchQuery) {
+      const newest = (name) => mongoose.model(name).find().select('createdAt')
+        .sort({ createdAt: -1, _id: -1 }).limit(skip + limit).lean();
+      const [reviews, ratings] = await Promise.all([newest('Review'), newest('UserRating')]);
+      const ids = new Set([...reviews, ...ratings]
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(skip, skip + limit)
+        .map((entry) => entry._id));
+      const onPage = (entries) => ({ _id: { $in: entries.map((e) => e._id).filter((id) => ids.has(id)) } });
+      propertyReviewQuery = onPage(reviews);
+      userRatingQuery = onPage(ratings);
+    }
 
     // Names, emails and titles are encrypted, so a search loads everything
     // and filters after decryption (comment, reviewer, target)
@@ -265,9 +281,7 @@ export const getAllReviews = async (req, res) => {
     let propertyReviewsDocs = await mongoose.model('Review').find(propertyReviewQuery)
       .populate('tenant', 'nameEncrypted emailEncrypted isEncrypted')
       .populate('property', 'titleEncrypted locationEncrypted isEncrypted')
-      .sort({ createdAt: -1 })
-      .limit(searchQuery ? 0 : limit)
-      .skip(searchQuery ? 0 : skip);
+      .sort({ createdAt: -1 });
 
     let propertyReviews = propertyReviewsDocs.map(r => {
       const rObj = r.toJSON();
@@ -291,9 +305,7 @@ export const getAllReviews = async (req, res) => {
       // let User.toJSON() decrypt them
       .populate('ratee', 'nameEncrypted emailEncrypted isEncrypted')
       .populate('rater', 'nameEncrypted emailEncrypted isEncrypted')
-      .sort({ createdAt: -1 })
-      .limit(searchQuery ? 0 : limit)
-      .skip(searchQuery ? 0 : skip);
+      .sort({ createdAt: -1 });
     userRatings = userRatings.map(r => r.toJSON());
 
     if (searchQuery) {
@@ -332,15 +344,15 @@ export const getAllReviews = async (req, res) => {
     // Sort combined results by date
     allReviews.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
-    // Apply pagination to combined results
-    const paginatedReviews = searchQuery ? allReviews.slice(skip, skip + limit) : allReviews.slice(0, limit);
+    // Without a search only this page was loaded
+    const paginatedReviews = searchQuery ? allReviews.slice(skip, skip + limit) : allReviews;
 
     // Get total counts for pagination
     const [totalPropertyReviews, totalUserRatings] = searchQuery
       ? [propertyReviews.length, userRatings.length]
       : await Promise.all([
-        mongoose.model('Review').countDocuments(propertyReviewQuery),
-        mongoose.model('UserRating').countDocuments(userRatingQuery)
+        mongoose.model('Review').countDocuments(),
+        mongoose.model('UserRating').countDocuments()
       ]);
 
     const total = totalPropertyReviews + totalUserRatings;
