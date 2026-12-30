@@ -15,6 +15,7 @@ import { hashToken } from '../middleware/auth.js';
 import { fingerprint, encrypt, decrypt } from '../crypto/rsa.js';
 import { getPublicKey } from '../crypto/keyManager.js';
 import { randomString } from '../crypto/random.js';
+import { sha512Hex, generateSalt } from '../crypto/sha512.js';
 import { sendOtp as sendOtpCode, consumeOtp } from '../utils/otp.js';
 import { isEmailLike } from '../utils/validation.js';
 
@@ -266,6 +267,8 @@ export const register = async (req, res) => {
   }
 };
 
+const LOGIN_REFUSED = 'Invalid email or password. After 5 failed attempts an account is locked for 30 minutes.';
+
 // ─── Login ───────────────────────────────────────────────────────────────────
 export const login = async (req, res) => {
   try {
@@ -278,19 +281,17 @@ export const login = async (req, res) => {
     const pubKey = getPublicKey('user-data');
     const fp = fingerprint(email.toLowerCase(), pubKey);
     user = await User.findOne({ emailFingerprint: fp }).select('+password +passwordSalt +failedLoginAttempts +lockUntil +twoFactorEnabled +isEmailVerified +passwordChangedAt');
-    if (!user || !user.isActive) return res.status(401).json({ message: 'Invalid credentials' });
-
-    // Account lockout check; also counts this attempt
-    if (!(await user.countLoginAttempt())) {
-      const { lockUntil } = await User.findById(user._id).select('+lockUntil');
-      const remaining = Math.max(1, Math.ceil((lockUntil - Date.now()) / 60000));
-      return res.status(423).json({ message: `Account locked due to too many failed attempts. Try again in ${remaining} minute(s).`, locked: true, remainingMinutes: remaining });
+    // One answer for every refusal (unknown, deactivated, locked or wrong
+    // password), so nobody can find out which emails have an account
+    const refuse = () => res.status(401).json({ message: LOGIN_REFUSED });
+    if (!user || !user.isActive) {
+      sha512Hex(password + generateSalt()); // take about as long as a real check
+      return refuse();
     }
 
-    const isPasswordValid = await user.comparePassword(password);
-    if (!isPasswordValid) {
-      return res.status(401).json({ message: 'Invalid credentials' });
-    }
+    // Refused while locked; otherwise this attempt is counted before the check
+    if (!(await user.countLoginAttempt())) return refuse();
+    if (!(await user.comparePassword(password))) return refuse();
 
     // Reset failed attempts on success
     await user.resetLoginAttempts();
