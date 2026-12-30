@@ -32,4 +32,7 @@ test('an unknown Host is never used as a redirect target', async () => {
   const res = await plainHttp('/api/health', 'evil.example.net');
   assert.equal(res.statusCode, 302);
   assert.equal(res.headers.location, 'https://rent.example.com/api/health');
+
+  const doubleSlash = await plainHttp('//evil.example.net/x', 'rent.example.com');
+  assert.equal(new URL(doubleSlash.headers.location).host, 'rent.example.com');
 });

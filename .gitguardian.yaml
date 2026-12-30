@@ -1,0 +1,13 @@
+# Settings for the GitGuardian scan (ggshield).
+#
+# Only made-up test data is listed here, each entry with its reason. Never add a
+# real secret: revoke it instead.
+version: 2
+secret:
+  ignored_matches:
+    # Template for the random password that every test run generates
+    - name: backend/test/helpers/harness.js, generated test password
+      match: f0109744cd65ed4c1913d16f17bb27c2ff6d807fd8ebb5837ebf33ffd2978beb
+    # Message encrypted with a made-up key, used to check that old chats still open
+    - name: backend/test/chat-cipher.test.js, sample chat message
+      match: 55b01d94da969aa47ff4d9b0dfbea54f5b2c4f437fefe9ce1f2577856bfbacf9

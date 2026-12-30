@@ -74,7 +74,11 @@ export function createApp() {
     app.use((req, res, next) => {
       if (req.get('x-forwarded-proto') === 'https') return next();
       const host = ownHosts.find((own) => own === req.get('host')) || ownHosts[0];
-      res.redirect(`https://${host}${req.originalUrl}`);
+      // Keep the path and query, but always force our own scheme and host
+      const target = URL.parse(req.originalUrl, `https://${host}`) || new URL(`https://${host}`);
+      target.protocol = 'https:';
+      target.host = host;
+      res.redirect(target.href);
     });
   }
 
