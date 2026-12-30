@@ -302,7 +302,12 @@ export const refreshAccessToken = async (req, res) => {
 
     // Atomically claim the token so two concurrent refreshes can't both succeed
     const record = await RefreshToken.findOneAndDelete({ token: String(refreshTokenStr) });
-    if (!record || record.expiresAt < new Date()) {
+    if (!record) {
+      // Usually another tab has just used this token and stored new cookies, so
+      // clearing them here would sign the user out
+      return res.status(401).json({ message: 'Refresh token already used or expired.' });
+    }
+    if (record.expiresAt < new Date()) {
       clearAuthCookies(res);
       return res.status(401).json({ message: 'Refresh token expired. Please log in again.' });
     }

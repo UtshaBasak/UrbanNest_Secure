@@ -218,7 +218,7 @@ Run from the **repository root**:
 | `npm run build` | Build the frontend for production (`frontend/dist`) |
 | `npm start` | Start the API in production mode |
 | `npm run lint` | Lint the frontend |
-| `npm test` | Run the backend tests (see [Running the tests](#running-the-tests)) |
+| `npm test` | Run the frontend and backend tests (see [Running the tests](#running-the-tests)) |
 | `npm run create-admin` | Create or promote the administrator account |
 
 Data migrations, run from `backend/`. Back up the database first. They exit with a non-zero code if
@@ -242,7 +242,7 @@ MONGO_TEST_URI="mongodb://127.0.0.1:27017/?replicaSet=rs0" npm test
 
 In PowerShell, set `$env:MONGO_TEST_URI` first. The tests refuse to run against a server on another
 machine, create their own databases named `urbannest_test_*`, and drop them afterwards. No email is
-sent. GitHub Actions runs the same tests, plus the frontend lint and build, on every pull request.
+sent. GitHub Actions runs the same tests, plus the frontend lint, tests and build, on every pull request.
 
 ## API overview
 

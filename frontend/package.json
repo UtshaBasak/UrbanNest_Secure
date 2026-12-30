@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --test --test-reporter=spec \"test/*.test.js\""
   },
   "dependencies": {
     "lucide-react": "^1.95.0",

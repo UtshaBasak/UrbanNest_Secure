@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import * as authAPI from '../utils/api';
+import { renewSession, restoreSession } from '../utils/session';
 
 const AuthContext = createContext();
 
@@ -50,15 +51,9 @@ export const AuthProvider = ({ children }) => {
 
   const checkAuthStatus = useCallback(async () => {
     try {
-      const response = await authAPI.getCurrentUser();
-      applyAuthResponse(response);
+      applyAuthResponse(await restoreSession({ getCurrentUser: authAPI.getCurrentUser, refresh: refreshOnce }));
     } catch {
-      try {
-        const refreshRes = await refreshOnce();
-        applyAuthResponse(refreshRes);
-      } catch {
-        setUser(null);
-      }
+      setUser(null);
     } finally {
       setLoading(false);
     }
@@ -74,7 +69,7 @@ export const AuthProvider = ({ children }) => {
     if (!isLoggedIn) return;
     const interval = setInterval(async () => {
       try {
-        await refreshOnce();
+        await renewSession({ getCurrentUser: authAPI.getCurrentUser, refresh: refreshOnce });
       } catch {
         // Refresh failed: the session is no longer valid
         setUser(null);
