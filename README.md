@@ -219,7 +219,8 @@ Run from the **repository root**:
 | `npm test` | Run the backend tests (see [Running the tests](#running-the-tests)) |
 | `npm run create-admin` | Create or promote the administrator account |
 
-Data migrations, run from `backend/`:
+Data migrations, run from `backend/`. Back up the database first. They exit with a non-zero code if
+any record failed, and a failed record keeps its original data:
 
 | Command | Description |
 | :--- | :--- |
