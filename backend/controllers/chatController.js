@@ -315,10 +315,9 @@ export const sendMessage = async (req, res) => {
       read: false
     });
 
-    // lastMessage preview — encrypt it before storing to keep DB clean
-    // Store as a new ECIES envelope so it can be decrypted on retrieval
-    const previewEnvelope = encryptMessage(text.trim(), conversation.eccPublicKey);
-    conversation.lastMessage = JSON.stringify(previewEnvelope);
+    // The lastMessage preview is the same text, so store the same envelope
+    // instead of repeating the slow encryption
+    conversation.lastMessage = JSON.stringify(envelope);
     await conversation.save();
 
     const recipientId = conversation.participants.find(
