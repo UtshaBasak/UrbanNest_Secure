@@ -1,13 +1,7 @@
 import { generateSessionToken, verifySessionToken } from '../crypto/sessionToken.js';
 import { validationResult } from 'express-validator';
-import mongoose from 'mongoose';
-import { invalidatePropertyCache } from '../utils/propertyCache.js';
+import { deleteUserCompletely } from '../utils/deleteData.js';
 import User from '../models/User.js';
-import Property from '../models/Property.js';
-import Booking from '../models/Booking.js';
-import Review from '../models/Review.js';
-import Notification from '../models/Notification.js';
-import UserRating from '../models/UserRating.js';
 import Otp from '../models/Otp.js';
 import RefreshToken from '../models/RefreshToken.js';
 import BlockedToken from '../models/BlockedToken.js';
@@ -463,41 +457,12 @@ export const deleteCurrentUser = async (req, res) => {
     return res.status(401).json({ message: 'Incorrect password' });
   }
 
-  const session = await mongoose.startSession();
   try {
-    await session.withTransaction(async () => {
-      const user = await User.findById(userId).session(session);
-      if (!user) throw new Error('User not found');
-      let propertyIds = [];
-      if (user.role === 'owner') {
-        const properties = await Property.find({ owner: userId }, '_id').session(session);
-        propertyIds = properties.map(p => p._id);
-      }
-      const bookingFilter = user.role === 'owner'
-        ? { $or: [{ tenant: userId }, { property: { $in: propertyIds } }] }
-        : { tenant: userId };
-      const reviewFilter = user.role === 'owner'
-        ? { $or: [{ tenant: userId }, { property: { $in: propertyIds } }] }
-        : { tenant: userId };
-      await Promise.all([
-        invalidatePropertyCache(),
-        propertyIds.length ? Property.deleteMany({ _id: { $in: propertyIds } }).session(session) : Promise.resolve(),
-        Booking.deleteMany(bookingFilter).session(session),
-        Review.deleteMany(reviewFilter).session(session),
-        Notification.deleteMany({ user: userId }).session(session),
-        UserRating.deleteMany({ $or: [{ rater: userId }, { ratee: userId }] }).session(session),
-      ]);
-      await User.findByIdAndDelete(userId).session(session);
-    });
-
-    // Clean up tokens
-    await RefreshToken.deleteMany({ userId });
+    await deleteUserCompletely(userId);
     clearAuthCookies(res);
     return res.json({ message: 'Account and related data deleted successfully' });
   } catch (error) {
     console.error('Delete account error:', error);
     res.status(500).json({ message: 'Server error during account deletion' });
-  } finally {
-    session.endSession();
   }
 };
