@@ -8,7 +8,7 @@ const RETRY_MS = 25;
 
 /** Approved bookings of a property that share any time with the given period. */
 export const findConflicts = (propertyId, startDate, endDate, exceptId = null) => Booking.find({
-  property: { $eq: propertyId },
+  property: { $eq: String(propertyId) },
   status: 'approved',
   _id: { $ne: exceptId },
   startDate: { $lt: endDate },
