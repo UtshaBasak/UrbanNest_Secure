@@ -14,6 +14,7 @@ import { fingerprint } from '../crypto/rsa.js';
 import { getPublicKey } from '../crypto/keyManager.js';
 import { sendOtp, consumeOtp } from '../utils/otp.js';
 import { isValidId, parsePagination, asString, isEmailLike } from '../utils/validation.js';
+import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
 
 // Fields anyone may see on another user's profile
 const PUBLIC_USER_FIELDS = ['_id', 'name', 'role', 'profileImage', 'isActive', 'createdAt'];
@@ -202,8 +203,7 @@ export const getUsers = async (req, res) => {
     if (search) {
       const allRaw = await User.find(query).sort({ createdAt: -1 });
       const searchLower = search.toLowerCase();
-      const filtered = allRaw
-        .map(u => (typeof u.getDecryptedData === 'function' ? u.getDecryptedData() : u.toJSON()))
+      const filtered = (await mapWithoutBlocking(allRaw, u => u.getDecryptedData({ contact: isAdmin })))
         .filter(u =>
           (u.name  && u.name.toLowerCase().includes(searchLower)) ||
           (isAdmin && u.email && u.email.toLowerCase().includes(searchLower))
@@ -217,9 +217,7 @@ export const getUsers = async (req, res) => {
       User.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
       User.countDocuments(query)
     ]);
-    const users = await present(rawUsers.map(u =>
-      typeof u.getDecryptedData === 'function' ? u.getDecryptedData() : u.toJSON()
-    ));
+    const users = await present(await mapWithoutBlocking(rawUsers, u => u.getDecryptedData({ contact: isAdmin })));
     res.json({ data: { users, total, page, pages: Math.ceil(total / limit) } });
   } catch (error) {
     console.error('Get users error:', error);
@@ -233,10 +231,6 @@ export const getUser = async (req, res) => {
     const userDoc = await User.findById(req.params.id).select('-password');
     if (!userDoc || !userDoc.isActive) return res.status(404).json({ message: 'User not found' });
 
-    // Decrypt PII before sending, then limit it to what this viewer may see
-    const decrypted = typeof userDoc.getDecryptedData === 'function'
-      ? userDoc.getDecryptedData()
-      : userDoc.toObject();
     const viewer = req.user;
     const isSelf = viewer && String(viewer._id) === String(userDoc._id);
     let canSeeContact = Boolean(isSelf || viewer?.role === 'admin');
@@ -246,6 +240,8 @@ export const getUser = async (req, res) => {
       canSeeContact = userDoc.role === 'owner'
         || (userDoc.role === 'tenant' && viewer.role === 'owner' && await ownerHasBookingWithTenant(viewer._id, userDoc._id));
     }
+    // Decrypt only what this viewer may see
+    const decrypted = userDoc.getDecryptedData({ contact: canSeeContact });
     const user = isSelf || viewer?.role === 'admin'
       ? decrypted
       : { ...toPublicUser(decrypted), ...(canSeeContact ? { email: decrypted.email, phone: decrypted.phone } : {}) };
@@ -290,8 +286,7 @@ export const searchUsers = async (req, res) => {
     if (['owner', 'tenant', 'admin'].includes(role)) query.role = role;
     const rawUsers = await User.find(query).limit(500);
     const searchLower = q.trim().toLowerCase();
-    const users = rawUsers
-      .map(u => (typeof u.getDecryptedData === 'function' ? u.getDecryptedData() : u.toJSON()))
+    const users = (await mapWithoutBlocking(rawUsers, u => u.getDecryptedData({ contact: isAdmin })))
       .filter(u =>
         (u.name  && u.name.toLowerCase().includes(searchLower)) ||
         (isAdmin && u.email && u.email.toLowerCase().includes(searchLower))
@@ -392,7 +387,7 @@ export const getMyFavourites = async (req, res) => {
     ]);
     const details = new Map([
       ...properties.map(p => [String(p._id), p.toJSON()]),
-      ...owners.map(u => [String(u._id), toPublicUser(u.getDecryptedData())])
+      ...owners.map(u => [String(u._id), toPublicUser(u.getDecryptedData({ contact: false }))])
     ]);
     const items = favourites.map(f => ({
       itemId: f.itemId,

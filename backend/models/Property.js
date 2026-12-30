@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
-import { encrypt, decrypt } from '../crypto/rsa.js';
+import { encrypt } from '../crypto/rsa.js';
+import { cachedDecrypt as decrypt } from '../crypto/decryptCache.js';
 import { getPublicKey, getPrivateKey } from '../crypto/keyManager.js';
 import { randomString } from '../crypto/random.js';
 import { wipeEncryptedPlaintext } from '../utils/plaintext.js';
