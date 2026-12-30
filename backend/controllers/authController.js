@@ -170,72 +170,17 @@ export const register = async (req, res) => {
     // Compute deterministic fingerprint and check for any existing record
     const pubKeyFp = getPublicKey('user-data');
     const fp = fingerprint(email.toLowerCase(), pubKeyFp);
-    const existingUser = await User.findOne({ emailFingerprint: fp });
-    if (existingUser && existingUser.isActive) {
+    // A deactivated account also blocks the address: replacing it would undo the
+    // deactivation and leave its bookings without a tenant
+    if (await User.exists({ emailFingerprint: fp })) {
       return res.status(400).json({ message: 'User already exists with this email' });
-    }
-    if (existingUser) {
-      // Only a deactivated record may be replaced, and only by someone who just
-      // proved control of the email address with a sign-up code
-      try {
-        await Promise.all([
-          User.deleteOne({ _id: existingUser._id }),
-          RefreshToken.deleteMany({ userId: existingUser._id }),
-          Otp.deleteMany({ emailFingerprint: fp })
-        ]);
-        console.log('[Auth] Removed existing user record to allow re-registration:', String(existingUser._id));
-      } catch (cleanupErr) {
-        console.error('[Auth] Failed to remove existing user record during registration:', cleanupErr);
-        return res.status(500).json({ message: 'Server error during registration cleanup' });
-      }
     }
 
     // Self-registration can only create tenant or owner accounts
     const safeRole = ['owner', 'tenant'].includes(role) ? role : 'tenant';
     const user = new User({ name, email, password, phone, role: safeRole, profileImage: profileImage || '', isEmailVerified: true });
-    try {
-      await user.save();
-    } catch (err) {
-      // Handle duplicate-key errors more robustly by inspecting the duplicate
-      // key value (err.keyValue) and attempting to remove a stale/inactive
-      // document matching that fingerprint, then retrying once.
-      if (err && (err.code === 11000 || String(err).toLowerCase().includes('duplicate'))) {
-        try {
-          console.error('[Auth] Duplicate-key error during registration:', err.message || err);
-          const dupFp = err.keyValue && err.keyValue.emailFingerprint ? err.keyValue.emailFingerprint : null;
-          // If keyValue not provided, fall back to computing fingerprint
-          const pubKeyFp2 = getPublicKey('user-data');
-          const fp2 = dupFp || fingerprint(email.toLowerCase(), pubKeyFp2);
-
-          // Try to find the conflicting document using the duplicate fingerprint
-          const existing2 = await User.findOne({ emailFingerprint: fp2 });
-          if (existing2) {
-            if (!existing2.isActive) {
-              await Promise.all([
-                User.deleteOne({ _id: existing2._id }),
-                RefreshToken.deleteMany({ userId: existing2._id }),
-                Otp.deleteMany({ emailFingerprint: fp2 })
-              ]);
-              console.log('[Auth] Removed stale inactive user (duplicate-key) and retrying:', String(existing2._id));
-              await user.save();
-            } else {
-              console.log('[Auth] Active user blocks registration (duplicate-key):', String(existing2._id));
-              return res.status(400).json({ message: 'User already exists with this email' });
-            }
-          } else {
-            // No document found even though duplicate-key triggered. This may
-            // indicate an index corruption or race; log full error and fail
-            console.error('[Auth] Duplicate-key reported but no document found for fingerprint:', fp2, 'err.keyValue=', err.keyValue);
-            return res.status(500).json({ message: 'Registration conflict. Please try again or contact support.' });
-          }
-        } catch (cleanupErr) {
-          console.error('[Auth] Error handling duplicate-key during registration:', cleanupErr);
-          return res.status(500).json({ message: 'Server error during registration' });
-        }
-      } else {
-        throw err;
-      }
-    }
+    // Two sign-ups at once: the unique index refuses the second one (see below)
+    await user.save();
 
     const ip = req.ip || '';
     const userAgent = req.headers['user-agent'] || '';
