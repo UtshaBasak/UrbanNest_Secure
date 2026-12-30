@@ -3,6 +3,7 @@ import { encrypt, decrypt, fingerprint } from '../crypto/rsa.js';
 import { getPublicKey, getPrivateKey } from '../crypto/keyManager.js';
 import { sha512Hex, generateSalt } from '../crypto/sha512.js';
 import { isEmailLike } from '../utils/validation.js';
+import { wipeEncryptedPlaintext } from '../utils/plaintext.js';
 
 const userSchema = new mongoose.Schema({
   // ── Plaintext PII fields ──────────────────────────────────────────────────
@@ -115,12 +116,10 @@ userSchema.pre('save', async function () {
 // ─── Post-save: Wipe plaintext PII from MongoDB immediately ──────────────────
 // After every save the plaintext name/email/phone are removed from the
 // database document so that only the encrypted ciphertext remains on disk.
+// A field that was never encrypted (old records) is left for the migration.
 userSchema.post('save', async function () {
   try {
-    await this.constructor.collection.updateOne(
-      { _id: this._id },
-      { $unset: { name: '', email: '', phone: '' } }
-    );
+    await wipeEncryptedPlaintext(this.constructor.collection, this._id, ['name', 'email', 'phone']);
   } catch (err) {
     console.error('[User] Failed to wipe plaintext PII after save:', err.message);
   }
