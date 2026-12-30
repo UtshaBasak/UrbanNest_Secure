@@ -35,7 +35,7 @@ export async function sendOtp({ email, emailFingerprint, purpose, userId = null 
  * so a 6-digit code cannot be brute-forced. A successful check consumes it.
  */
 export async function consumeOtp({ emailFingerprint, purpose, otp, userId }) {
-  const filter = { emailFingerprint: { $eq: emailFingerprint }, purpose: { $eq: purpose } };
+  const filter = { emailFingerprint: { $eq: String(emailFingerprint) }, purpose: { $eq: String(purpose) } };
   if (userId) filter.userId = { $eq: userId };
   if (typeof otp !== 'string' && typeof otp !== 'number') {
     return { ok: false, message: 'Invalid verification code' };
