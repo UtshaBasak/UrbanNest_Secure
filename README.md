@@ -6,7 +6,7 @@
 
 **A property rental platform built around a hand-written cryptographic core.**
 
-Owners list properties, tenants book and review them, and every piece of personal data is encrypted before it reaches the database. RSA, ECC, SHA-512 and CBC-MAC are written from scratch with JavaScript `BigInt` arithmetic.
+Owners list properties, tenants book and review them, and every piece of personal data is encrypted before it reaches the database. RSA, ECC, AES-GCM, SHA-512 and CBC-MAC are written from scratch with JavaScript `BigInt` arithmetic.
 
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=node.js&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
@@ -79,6 +79,7 @@ All primitives live in [`backend/crypto/`](backend/crypto) and are implemented b
 | [`rsa.js`](backend/crypto/rsa.js) | RSA key generation (Miller–Rabin primality testing), encryption and decryption, and deterministic fingerprints for encrypted look-ups |
 | [`ecc.js`](backend/crypto/ecc.js) | secp256k1 elliptic-curve arithmetic, key pairs and ECDH shared secrets |
 | [`eccMessageCrypto.js`](backend/crypto/eccMessageCrypto.js) | ECIES for chat: ephemeral ECDH + SHA-512 KDF + AES-256-GCM |
+| [`aesGcm.js`](backend/crypto/aesGcm.js) | AES-256 block cipher and GCM mode (encryption with tamper detection) for chat messages |
 | [`sha512.js`](backend/crypto/sha512.js) | SHA-512 hash and random salt generation |
 | [`cbc_mac.js`](backend/crypto/cbc_mac.js) | CBC-MAC built on SHA-512 for integrity checks |
 | [`sessionToken.js`](backend/crypto/sessionToken.js) | Session tokens: payload + length-prefixed CBC-MAC tag under a server-only key |
@@ -103,7 +104,7 @@ All primitives live in [`backend/crypto/`](backend/crypto) and are implemented b
 | Frontend | React 19, React Router 7, Vite 8, Tailwind CSS 4, Lucide icons |
 | Backend | Node.js (ES modules), Express 5, Helmet, express-rate-limit, express-validator, Nodemailer |
 | Database | MongoDB with Mongoose 9 |
-| Cryptography | From-scratch RSA, secp256k1 ECC, SHA-512 and CBC-MAC (`BigInt`) |
+| Cryptography | From-scratch RSA, secp256k1 ECC, AES-256-GCM, SHA-512 and CBC-MAC |
 | Tooling | ESLint 10, Nodemon, Concurrently, GitHub CodeQL, Dependabot |
 
 ## Project structure
@@ -292,7 +293,7 @@ This project is for learning, and the trade-offs are documented on purpose:
 - **Hand-rolled cryptography is not production-grade.** The implementations show how the algorithms work, but they have not been audited and are not constant-time. A real deployment should use vetted libraries such as Node's `crypto` module or libsodium.
 - **RSA keys are 512-bit by default** so key generation in pure `BigInt` stays fast. That size is far below modern recommendations (≥ 2048-bit). The size is set in `initializeAllKeys()` in [`keyManager.js`](backend/crypto/keyManager.js).
 - **Encryption keys live in the same database as the data.** Private keys are wrapped with a key derived from the server ECC key, which is stored alongside them, so anyone with full database access can recover them. A production system would keep keys in a KMS or HSM. Key rotation exists in [`keyManager.js`](backend/crypto/keyManager.js) but is not exposed, because rotating the user-data key would also require re-encrypting all PII and recomputing email fingerprints.
-- **Chat uses AES-256-GCM from Node's built-in `crypto`** as the symmetric cipher inside ECIES. Key agreement and key derivation are still the from-scratch ECC and SHA-512.
+- **Random numbers come from the operating system** (`crypto.getRandomValues`). This is the one piece that is not hand-written: keys are only safe if they cannot be predicted, and code alone cannot produce true randomness. Every cipher, hash and authentication code in the app is the project's own code.
 - **Passwords use one round of salted SHA-512.** That's fine for the exercise, but production systems should use a slow, memory-hard KDF such as Argon2id, scrypt or bcrypt.
 
 If you find a security issue, please open an issue or contact the maintainer privately.

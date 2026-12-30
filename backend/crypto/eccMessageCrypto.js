@@ -2,22 +2,22 @@
  * ECC Message Encryption for Chat (ECIES scheme)
  * Uses the project's hand-rolled secp256k1 implementation (ecc.js)
  * and SHA-512 KDF (sha512.js) — both implemented from scratch.
+ * Random nonces come from random.js.
  *
  * Scheme: ECIES
  *   - Key agreement:  ECDH via secp256k1 scalarMult (ecc.js)
  *   - KDF:            SHA-512 (sha512.js) — first 32 bytes = AES key
- *   - Symmetric enc:  AES-256-GCM (Node built-in, used as transport cipher)
+ *   - Symmetric enc:  AES-256-GCM (aesGcm.js, also implemented from scratch)
  *   - Ephemeral keys: fresh pair per message for forward secrecy
  */
 
-import crypto from 'crypto';
+import { aesGcmEncrypt, aesGcmDecrypt } from './aesGcm.js';
+import { randomBytes } from './random.js';
 import { generateECCKeyPair, deriveSharedSecret } from './ecc.js';
 import { sha512Hex } from './sha512.js';
 
-// ─── Helper: hex string → Buffer ─────────────────────────────────────────────
-function hexToBuffer(hex) {
-  return Buffer.from(hex.replace(/^0x/, '').padStart(64, '0'), 'hex');
-}
+// ─── Helper: bytes → hex string ──────────────────────────────────────────────
+const toHex = (bytes) => Buffer.from(bytes).toString('hex');
 
 // ─── KDF: derive 32-byte AES key from ECDH shared secret ─────────────────────
 // shared is the x-coordinate of the shared point as a hex string (from deriveSharedSecret)
@@ -48,20 +48,15 @@ export function encryptMessage(plaintext, recipientPublicKey) {
   const aesKey = deriveAesKey(sharedHex);
 
   // 4. AES-256-GCM encrypt
-  const iv = crypto.randomBytes(12); // 96-bit IV for GCM
-  const cipher = crypto.createCipheriv('aes-256-gcm', aesKey, iv);
-  const encrypted = Buffer.concat([
-    cipher.update(plaintext, 'utf8'),
-    cipher.final()
-  ]);
-  const authTag = cipher.getAuthTag(); // 16-byte GCM authentication tag
+  const iv = randomBytes(12); // 96-bit IV for GCM
+  const { ciphertext, tag } = aesGcmEncrypt(aesKey, iv, Buffer.from(plaintext, 'utf8'));
 
   // 5. Return envelope — all values are hex strings for safe MongoDB storage
   return {
     ephemeralPublicKey: ephemeral.publicKey,         // { x: string, y: string }
-    iv:         iv.toString('hex'),                  // 24 hex chars
-    ciphertext: encrypted.toString('hex'),           // variable length hex
-    authTag:    authTag.toString('hex')              // 32 hex chars
+    iv:         toHex(iv),                           // 24 hex chars
+    ciphertext: toHex(ciphertext),                   // variable length hex
+    authTag:    toHex(tag)                           // 32 hex chars
   };
 }
 
@@ -81,18 +76,13 @@ export function decryptMessage(envelope, conversationPrivateKey) {
   // 2. KDF: same SHA-512 → same AES key
   const aesKey = deriveAesKey(sharedHex);
 
-  // 3. AES-256-GCM decrypt
-  const decipher = crypto.createDecipheriv(
-    'aes-256-gcm',
+  // 3. AES-256-GCM decrypt — throws if the tag does not match (tamper detection)
+  const decrypted = aesGcmDecrypt(
     aesKey,
-    Buffer.from(iv, 'hex')
+    Buffer.from(iv, 'hex'),
+    Buffer.from(ciphertext, 'hex'),
+    Buffer.from(authTag, 'hex')
   );
-  decipher.setAuthTag(Buffer.from(authTag, 'hex'));
 
-  const decrypted = Buffer.concat([
-    decipher.update(Buffer.from(ciphertext, 'hex')),
-    decipher.final()   // throws if authTag does not match — tamper detection
-  ]);
-
-  return decrypted.toString('utf8');
+  return Buffer.from(decrypted).toString('utf8');
 }
