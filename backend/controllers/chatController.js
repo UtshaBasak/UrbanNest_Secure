@@ -5,10 +5,12 @@ import Property from '../models/Property.js';
 import User from '../models/User.js';
 import Notification from '../models/Notification.js';
 import { generateECCKeyPair } from '../crypto/ecc.js';
-import { encryptMessage, decryptMessage } from '../crypto/eccMessageCrypto.js';
+import { encryptMessage } from '../crypto/eccMessageCrypto.js';
+import { cachedDecrypt as rsaDecrypt, cachedDecryptMessage as decryptMessage } from '../crypto/decryptCache.js';
 import { getPrivateKey, getPublicKey } from '../crypto/keyManager.js';
-import { encrypt as rsaEncrypt, decrypt as rsaDecrypt } from '../crypto/rsa.js';
+import { encrypt as rsaEncrypt } from '../crypto/rsa.js';
 import { isValidId } from '../utils/validation.js';
+import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
 
 // Conversation private keys are stored RSA-encrypted ("rsa:<ciphertext>") so a
 // database dump alone cannot decrypt messages. Older conversations stored the
@@ -27,6 +29,9 @@ function getConversationPrivateKey(conversation) {
   }
   return stored;
 }
+
+// The chat page shows no photos, and it reloads every few seconds
+const PARTICIPANT_FIELDS = 'nameEncrypted role isEncrypted';
 
 const normalizeIds = (ids) => ids.map((id) => String(id));
 
@@ -113,7 +118,7 @@ export const getMyConversations = async (req, res) => {
   try {
     const conversations = await Conversation.find({ participants: req.user._id })
       .sort({ updatedAt: -1 })
-      .populate('participants', 'nameEncrypted profileImage role isEncrypted')
+      .populate('participants', PARTICIPANT_FIELDS)
       .populate('property', 'titleEncrypted isEncrypted');
 
     const conversationsWithUnread = await Promise.all(conversations.map(async (conversation) => {
@@ -203,7 +208,7 @@ export const getConversationMessages = async (req, res) => {
     }
 
     const conversation = await Conversation.findOne({ _id: id, participants: req.user._id })
-      .populate('participants', 'nameEncrypted profileImage role isEncrypted')
+      .populate('participants', PARTICIPANT_FIELDS)
       .populate('property', 'titleEncrypted isEncrypted');
 
     if (!conversation) {
@@ -212,7 +217,7 @@ export const getConversationMessages = async (req, res) => {
 
     const rawMessages = await Message.find({ conversation: conversation._id })
       .sort({ createdAt: 1 })
-      .populate('sender', 'nameEncrypted profileImage role isEncrypted');
+      .populate('sender', PARTICIPANT_FIELDS);
 
     // Decrypt each encrypted message using the conversation's ECC private key
     let conversationKey = null;
@@ -221,7 +226,7 @@ export const getConversationMessages = async (req, res) => {
     } catch (e) {
       console.error('[Chat] Could not unwrap conversation key:', e.message);
     }
-    const messages = rawMessages.map((msg) => {
+    const messages = await mapWithoutBlocking(rawMessages, (msg) => {
       const msgObj = msg.toJSON();
 
       if (msgObj.isEncrypted && msgObj.encryptedEnvelope) {
@@ -332,7 +337,7 @@ export const sendMessage = async (req, res) => {
       });
     }
 
-    await message.populate('sender', 'nameEncrypted profileImage role isEncrypted');
+    await message.populate('sender', PARTICIPANT_FIELDS);
 
     // Return the message with the PLAINTEXT (not the envelope) so the sender
     // sees their own message immediately without an extra decrypt round-trip.

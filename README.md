@@ -84,7 +84,7 @@ All primitives live in [`backend/crypto/`](backend/crypto) and are implemented b
 | [`cbc_mac.js`](backend/crypto/cbc_mac.js) | CBC-MAC built on SHA-512 for integrity checks |
 | [`sessionToken.js`](backend/crypto/sessionToken.js) | Session tokens: payload + length-prefixed CBC-MAC tag under a server-only key |
 | [`random.js`](backend/crypto/random.js) | Keys, salts, OTPs and IDs drawn from the platform CSPRNG (`crypto.getRandomValues`) |
-| [`decryptCache.js`](backend/crypto/decryptCache.js) | Size-limited memory of recent RSA decryptions, so lists do not repeat slow work |
+| [`decryptCache.js`](backend/crypto/decryptCache.js) | Size-limited memory of recent decryptions, so lists do not repeat slow work |
 | [`keyManager.js`](backend/crypto/keyManager.js) | Key generation, persistence, caching and rotation, with private keys protected by an ECC-derived key |
 
 ### How the pieces fit together
@@ -297,7 +297,7 @@ This project is for learning, and the trade-offs are documented on purpose:
 - **Hand-rolled cryptography is not production-grade.** The implementations show how the algorithms work, but they have not been audited and are not constant-time. A real deployment should use vetted libraries such as Node's `crypto` module or libsodium.
 - **RSA keys are 512-bit by default** so key generation in pure `BigInt` stays fast. That size is far below modern recommendations (≥ 2048-bit). The size is set in `initializeAllKeys()` in [`keyManager.js`](backend/crypto/keyManager.js).
 - **Encryption keys live in the same database as the data.** Private keys are wrapped with a key derived from the server ECC key, which is stored alongside them, so anyone with full database access can recover them. A production system would keep keys in a KMS or HSM. Key rotation exists in [`keyManager.js`](backend/crypto/keyManager.js) but is not exposed, because rotating the user-data key would also require re-encrypting all PII and recomputing email fingerprints.
-- **Some decrypted text stays in server memory.** Decryption in pure `BigInt` is slow, so recent results are kept in a size-limited cache. It is never written to disk.
+- **Some decrypted text stays in server memory.** Decryption in pure `BigInt` is slow, so recent results, including chat messages, are kept in a size-limited cache. It is never written to disk.
 - **Random numbers come from the operating system** (`crypto.getRandomValues`). This is the one piece that is not hand-written: keys are only safe if they cannot be predicted, and code alone cannot produce true randomness. Every cipher, hash and authentication code in the app is the project's own code.
 - **Passwords use one round of salted SHA-512.** That's fine for the exercise, but production systems should use a slow, memory-hard KDF such as Argon2id, scrypt or bcrypt.
 
