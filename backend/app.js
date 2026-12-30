@@ -70,10 +70,17 @@ export function createApp() {
   // The target comes from our own list, never from the Host header the client
   // sent, so a forged header cannot redirect a visitor to another site.
   if (process.env.NODE_ENV === 'production') {
-    const ownHosts = [process.env.RENDER_EXTERNAL_HOSTNAME, ...allowedOrigins.map((origin) => URL.parse(origin)?.host)].filter(Boolean);
+    const ownHosts = [
+      process.env.RENDER_EXTERNAL_HOSTNAME,
+      ...allowedOrigins.filter((origin) => origin.startsWith('https://')).map((origin) => URL.parse(origin)?.host)
+    ].filter(Boolean);
+    // Where requests for an unknown host go, e.g. those of a health check
+    const mainHost = process.env.RENDER_EXTERNAL_HOSTNAME
+      || (process.env.CLIENT_URL?.startsWith('https://') && URL.parse(process.env.CLIENT_URL)?.host);
     app.use((req, res, next) => {
       if (req.get('x-forwarded-proto') === 'https') return next();
-      const host = ownHosts.find((own) => own === req.get('host')) || ownHosts[0];
+      const host = ownHosts.find((own) => own === req.get('host')) || mainHost;
+      if (!host) return res.status(400).json({ message: 'Please use HTTPS' });
       // Keep the path and query, but always force our own scheme and host
       const target = URL.parse(req.originalUrl, `https://${host}`) || new URL(`https://${host}`);
       target.protocol = 'https:';
