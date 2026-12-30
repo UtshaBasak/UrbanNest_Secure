@@ -167,7 +167,7 @@ export const getProperties = async (req, res) => {
     // Since property fields are now encrypted, most filters must be applied post-query.
     // Only non-encrypted fields (isActive, availabilityStatus) can be filtered in DB.
     const query = { isActive: true };
-    if (availabilityStatus) query.availabilityStatus = availabilityStatus;
+    if (availabilityStatus) query.availabilityStatus = { $eq: String(availabilityStatus) };
 
     const sortOptions = {};
     // Only sortBy createdAt / updatedAt is safe (non-encrypted). Default others to createdAt.
@@ -603,7 +603,7 @@ export const getPropertiesByOwner = async (req, res) => {
     const { ownerId } = req.params;
     const { page: pageNum, limit: limitNum, skip } = parsePagination(req.query, { defaultLimit: 12 });
 
-    const query = { owner: ownerId, isActive: true };
+    const query = { owner: { $eq: String(ownerId) }, isActive: true };
     const [docs, total] = await Promise.all([
       Property.find(query)
         .slice('images', LIST_IMAGE_SLICE)
