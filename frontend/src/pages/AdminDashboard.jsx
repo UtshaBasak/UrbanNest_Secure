@@ -24,6 +24,7 @@ import {
   getAdminReviews,
   deleteReviewById
 } from '../utils/api';
+import Avatar from '../components/Avatar';
 
 // SearchBar component defined outside to prevent re-creation on each render
 const SearchBar = ({ placeholder, value, onChange, onSearch }) => (
@@ -309,11 +310,7 @@ const AdminDashboard = () => {
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center">
                             <div className="shrink-0 h-10 w-10">
-                              <img
-                                className="h-10 w-10 rounded-full object-cover"
-                                src={owner.profileImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(owner.name)}&background=3B82F6&color=fff`}
-                                alt={owner.name}
-                              />
+                              <Avatar user={owner} colorClass="bg-blue-500" />
                             </div>
                             <div className="ml-4">
                               <div className="text-sm font-medium text-gray-900 dark:text-white">{owner.name}</div>
@@ -394,11 +391,7 @@ const AdminDashboard = () => {
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center">
                             <div className="shrink-0 h-10 w-10">
-                              <img
-                                className="h-10 w-10 rounded-full object-cover"
-                                src={tenant.profileImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(tenant.name)}&background=8B5CF6&color=fff`}
-                                alt={tenant.name}
-                              />
+                              <Avatar user={tenant} colorClass="bg-violet-500" />
                             </div>
                             <div className="ml-4">
                               <div className="text-sm font-medium text-gray-900 dark:text-white">{tenant.name}</div>
