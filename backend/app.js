@@ -57,11 +57,6 @@ export function createApp() {
     app.set('trust proxy', 1);
   }
 
-  // Rate limiting
-  app.use('/api', apiLimiter);
-  app.use('/api/auth', authLimiter);
-
-  // CORS configuration
   const allowedOrigins = [
     process.env.CLIENT_URL,
     'http://localhost:5173',
@@ -71,6 +66,24 @@ export function createApp() {
     'https://urbannest-frontend-bt7n.onrender.com'
   ].filter(Boolean);
 
+  // Force HTTPS in production, before anything else answers the request.
+  // The target comes from our own list, never from the Host header the client
+  // sent, so a forged header cannot redirect a visitor to another site.
+  if (process.env.NODE_ENV === 'production') {
+    const ownHosts = [...allowedOrigins.map((origin) => URL.parse(origin)?.host), process.env.RENDER_EXTERNAL_HOSTNAME];
+    app.use((req, res, next) => {
+      if (req.get('x-forwarded-proto') === 'https') return next();
+      const host = ownHosts.find((own) => own && own === req.get('host'));
+      if (!host) return res.status(400).json({ message: 'Please use HTTPS' });
+      res.redirect(`https://${host}${req.originalUrl}`);
+    });
+  }
+
+  // Rate limiting
+  app.use('/api', apiLimiter);
+  app.use('/api/auth', authLimiter);
+
+  // CORS configuration
   app.use(cors({
     origin: (origin, callback) => {
       if (!origin || allowedOrigins.includes(origin)) {
@@ -104,17 +117,6 @@ export function createApp() {
   // Logging
   if (process.env.NODE_ENV === 'development') {
     app.use(morgan('dev'));
-  }
-
-  // Force HTTPS in production
-  if (process.env.NODE_ENV === 'production') {
-    app.use((req, res, next) => {
-      if (req.header('x-forwarded-proto') !== 'https') {
-        res.redirect(`https://${req.header('host')}${req.url}`);
-      } else {
-        next();
-      }
-    });
   }
 
   // Routes
