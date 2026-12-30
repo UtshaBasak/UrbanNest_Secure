@@ -36,3 +36,18 @@ test('an unknown Host is never used as a redirect target', async () => {
   const doubleSlash = await plainHttp('//evil.example.net/x', 'rent.example.com');
   assert.equal(new URL(doubleSlash.headers.location).host, 'rent.example.com');
 });
+
+test('without a public address nobody is sent to localhost', async () => {
+  const { createApp } = await import('../app.js');
+  for (const clientUrl of [undefined, 'http://localhost:5173']) {
+    if (clientUrl) process.env.CLIENT_URL = clientUrl;
+    else delete process.env.CLIENT_URL;
+    const local = createApp().listen(0, '127.0.0.1');
+    await new Promise((resolve) => { local.once('listening', resolve); });
+    const res = await fetch(`http://127.0.0.1:${local.address().port}/api/health`, { redirect: 'manual' });
+    local.closeAllConnections();
+    local.close();
+    assert.equal(res.status, 400);
+    assert.equal(res.headers.get('location'), null);
+  }
+});

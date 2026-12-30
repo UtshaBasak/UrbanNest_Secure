@@ -282,7 +282,8 @@ When `NODE_ENV=production`:
 - cookies are `Secure` and `SameSite=Strict`
 - HTTP requests are redirected to HTTPS before anything else runs (behind a proxy that sets
   `x-forwarded-proto`). The redirect only ever goes to the site's own host (`CLIENT_URL` or,
-  on Render, the service's own hostname), never to a host named by the request
+  on Render, the service's own hostname), never to a host named by the request.
+  With your own domain, set `CLIENT_URL` to its `https://` address
 - requests from origins outside the CORS allow-list are rejected
 
 ## Security notes and limitations
