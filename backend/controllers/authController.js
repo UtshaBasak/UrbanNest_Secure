@@ -414,8 +414,15 @@ export const logout = async (req, res) => {
 };
 
 // ─── Get Current User ────────────────────────────────────────────────────────
-export const getCurrentUser = (req, res) => {
-  res.json({ data: { user: safeUserResponse(req.user) } });
+export const getCurrentUser = async (req, res) => {
+  try {
+    // The login check does not load the photo
+    const { profileImage } = await User.findById(req.user._id).select('profileImage').lean() || {};
+    res.json({ data: { user: { ...safeUserResponse(req.user), profileImage: profileImage || '' } } });
+  } catch (error) {
+    console.error('Get current user error:', error);
+    res.status(500).json({ message: 'Server error while fetching profile' });
+  }
 };
 
 // ─── Update Current User ────────────────────────────────────────────────────
