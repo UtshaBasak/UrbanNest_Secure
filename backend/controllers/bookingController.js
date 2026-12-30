@@ -1,6 +1,6 @@
 import { validationResult } from 'express-validator';
 import Booking from '../models/Booking.js';
-import Property from '../models/Property.js';
+import Property, { PROPERTY_SUMMARY } from '../models/Property.js';
 import User from '../models/User.js';
 import LeaveRequest from '../models/LeaveRequest.js';
 import { createNotification } from './notificationController.js';
@@ -91,7 +91,7 @@ export const createBooking = async (req, res) => {
 
     const populatedBooking = await Booking.findById(booking._id)
       .populate('tenant', 'nameEncrypted emailEncrypted phoneEncrypted isEncrypted')
-      .populate('property', 'titleEncrypted locationEncrypted priceEncrypted images isEncrypted');
+      .populate('property', PROPERTY_SUMMARY);
 
     // Notify owner about new booking request
     try {
@@ -139,8 +139,7 @@ export const getMyBookings = async (req, res) => {
       query.tenant = req.user._id;
     } else if (req.user.role === 'owner') {
       // Get bookings for properties owned by this user
-      const properties = await Property.find({ owner: req.user._id });
-      query.property = { $in: properties.map(p => p._id) };
+      query.property = { $in: await Property.find({ owner: req.user._id }).distinct('_id') };
     }
 
     if (typeof status === 'string' && status) query.status = status;
@@ -149,7 +148,7 @@ export const getMyBookings = async (req, res) => {
       .populate('tenant', 'nameEncrypted emailEncrypted phoneEncrypted isEncrypted')
       .populate({
         path: 'property',
-        select: 'titleEncrypted locationEncrypted priceEncrypted images owner isEncrypted',
+        select: PROPERTY_SUMMARY,
         populate: {
           path: 'owner',
           select: 'nameEncrypted profileImage isEncrypted'
@@ -270,7 +269,7 @@ export const updateBookingStatus = async (req, res) => {
 
     const updatedBooking = await Booking.findById(booking._id)
       .populate('tenant', 'nameEncrypted emailEncrypted phoneEncrypted isEncrypted')
-      .populate('property', 'titleEncrypted locationEncrypted priceEncrypted images isEncrypted');
+      .populate('property', PROPERTY_SUMMARY);
 
     res.json({
       message: 'Booking status updated successfully',

@@ -1,6 +1,6 @@
 import { validationResult } from 'express-validator';
 import Review from '../models/Review.js';
-import Property from '../models/Property.js';
+import Property, { PROPERTY_SUMMARY } from '../models/Property.js';
 import Booking from '../models/Booking.js';
 import mongoose from 'mongoose';
 import { isValidId, parsePagination, isDuplicateError } from '../utils/validation.js';
@@ -162,7 +162,7 @@ export const getMyReviews = async (req, res) => {
     const { page, limit, skip } = parsePagination(req.query);
 
     const reviews = await Review.find({ tenant: req.user._id })
-      .populate('property', 'titleEncrypted images locationEncrypted isEncrypted')
+      .populate('property', PROPERTY_SUMMARY)
       .sort({ createdAt: -1 })
       .limit(limit)
       .skip(skip);
@@ -200,7 +200,7 @@ export const getMyPropertiesReviews = async (req, res) => {
 
     // Then get all reviews for these properties
     const reviews = await Review.find({ property: { $in: propertyIds } })
-      .populate('property', 'titleEncrypted images locationEncrypted isEncrypted')
+      .populate('property', PROPERTY_SUMMARY)
       .populate('tenant', 'nameEncrypted emailEncrypted isEncrypted')
       .sort({ createdAt: -1 })
       .limit(limit)

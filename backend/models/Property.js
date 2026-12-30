@@ -329,4 +329,10 @@ propertySchema.index({ availabilityStatus: 1 });
 propertySchema.index({ isActive: 1, createdAt: -1, _id: -1 });
 propertySchema.index({ owner: 1, isActive: 1, createdAt: -1, _id: -1 });
 
+// For lists of bookings and reviews: the text and only the cover image, because
+// uploaded images are stored in the record and can be large
+export const PROPERTY_SUMMARY = {
+  titleEncrypted: 1, locationEncrypted: 1, priceEncrypted: 1, owner: 1, isEncrypted: 1, images: { $slice: 1 }
+};
+
 export default mongoose.model('Property', propertySchema);
