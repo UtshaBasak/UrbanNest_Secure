@@ -8,7 +8,7 @@
 
 Owners list properties, tenants book and review them, and every piece of personal data is encrypted before it reaches the database. RSA, ECC, AES-GCM, SHA-512 and CBC-MAC are written from scratch with JavaScript `BigInt` arithmetic.
 
-![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=node.js&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22.13%2B-339933?logo=node.js&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
@@ -144,7 +144,7 @@ UrbanNest_Secure/
 
 ### Prerequisites
 
-- **Node.js 22+** and npm
+- **Node.js 22.13 or later** (22.x), or 24 or later, and npm
 - **MongoDB**, either a local instance or a [MongoDB Atlas](https://www.mongodb.com/atlas) cluster
 - An **SMTP account** for OTP e-mails. Gmail needs an [App Password](https://support.google.com/accounts/answer/185833).
 
