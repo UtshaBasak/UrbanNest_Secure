@@ -4,36 +4,43 @@ import UserRating from '../models/UserRating.js';
 import mongoose from 'mongoose';
 import { invalidatePropertyCache } from '../utils/propertyCache.js';
 import { parsePagination, asString } from '../utils/validation.js';
+import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
+
+/**
+ * One page of decrypted documents, newest first. Names, titles and the like are
+ * encrypted, so only a search has to load everything and filter in memory;
+ * otherwise the database picks the page.
+ */
+async function decryptedPage(find, Model, query, { skip, limit }, matches) {
+  const newestFirst = find().sort({ createdAt: -1, _id: -1 });
+  const decryptAll = (docs) => mapWithoutBlocking(docs, (doc) => doc.toJSON());
+  if (!matches) {
+    const [docs, total] = await Promise.all([newestFirst.skip(skip).limit(limit), Model.countDocuments(query)]);
+    return { paged: await decryptAll(docs), total };
+  }
+  const found = (await decryptAll(await newestFirst)).filter((item) => matches(item));
+  return { paged: found.slice(skip, skip + limit), total: found.length };
+}
+
+const textMatcher = (search, values) => {
+  const wanted = search.toLowerCase();
+  return wanted ? (item) => values(item).some((v) => typeof v === 'string' && v.toLowerCase().includes(wanted)) : null;
+};
 
 // @desc Get all owners with search functionality
 // @route GET /api/admin/owners
 // @access Private (Admin only)
 export const getOwners = async (req, res) => {
   try {
-    const { page: pageNum, limit: limitNum } = parsePagination(req.query, { defaultLimit: 20 });
+    const { page: pageNum, limit: limitNum, skip } = parsePagination(req.query, { defaultLimit: 20 });
     const search = asString(req.query.search).trim();
     const query = { role: 'owner', isActive: true };
 
-    // Fetch all owners, decrypt, then filter in-memory
-    // (plaintext PII not stored in DB; regex search on encrypted blobs is not possible)
-    let rawOwners = await User.find(query)
-      .sort({ createdAt: -1 });
-
-    let decryptedOwners = rawOwners.map(o =>
-      typeof o.getDecryptedData === 'function' ? o.getDecryptedData() : o.toJSON()
+    // Name, email and phone are encrypted, so a search runs after decryption
+    const { paged, total } = await decryptedPage(
+      () => User.find(query), User, query, { skip, limit: limitNum },
+      textMatcher(search, (u) => [u.name, u.email, u.phone])
     );
-
-    if (search) {
-      const s = search.toLowerCase();
-      decryptedOwners = decryptedOwners.filter(o =>
-        (o.name  && o.name.toLowerCase().includes(s)) ||
-        (o.email && o.email.toLowerCase().includes(s)) ||
-        (o.phone && o.phone.toLowerCase().includes(s))
-      );
-    }
-
-    const total = decryptedOwners.length;
-    const paged = decryptedOwners.slice((pageNum - 1) * limitNum, pageNum * limitNum);
     const ownerIds = paged.map(o => o._id);
 
     // Get rating summaries for owners
@@ -78,28 +85,15 @@ export const getOwners = async (req, res) => {
 // @access Private (Admin only)
 export const getTenants = async (req, res) => {
   try {
-    const { page: pageNum, limit: limitNum } = parsePagination(req.query, { defaultLimit: 20 });
+    const { page: pageNum, limit: limitNum, skip } = parsePagination(req.query, { defaultLimit: 20 });
     const search = asString(req.query.search).trim();
     const query = { role: 'tenant', isActive: true };
 
-    // Fetch all tenants, decrypt, filter in-memory
-    let rawTenants = await User.find(query).sort({ createdAt: -1 });
-
-    let decryptedTenants = rawTenants.map(t =>
-      typeof t.getDecryptedData === 'function' ? t.getDecryptedData() : t.toJSON()
+    // Name, email and phone are encrypted, so a search runs after decryption
+    const { paged, total } = await decryptedPage(
+      () => User.find(query), User, query, { skip, limit: limitNum },
+      textMatcher(search, (u) => [u.name, u.email, u.phone])
     );
-
-    if (search) {
-      const s = search.toLowerCase();
-      decryptedTenants = decryptedTenants.filter(t =>
-        (t.name  && t.name.toLowerCase().includes(s)) ||
-        (t.email && t.email.toLowerCase().includes(s)) ||
-        (t.phone && t.phone.toLowerCase().includes(s))
-      );
-    }
-
-    const total = decryptedTenants.length;
-    const paged = decryptedTenants.slice((pageNum - 1) * limitNum, pageNum * limitNum);
     const tenantIds = paged.map(t => t._id);
 
     // Get rating summaries for tenants
@@ -136,27 +130,19 @@ export const getTenants = async (req, res) => {
 // @access Private (Admin only)
 export const getProperties = async (req, res) => {
   try {
-    const { page: pageNum, limit: limitNum } = parsePagination(req.query, { defaultLimit: 20 });
+    const { page: pageNum, limit: limitNum, skip } = parsePagination(req.query, { defaultLimit: 20 });
     const search = asString(req.query.search).trim();
     const query = { isActive: true };
 
-    // Title, description and location are encrypted at rest, so decrypt first
-    // and search in memory (a database regex could never match)
-    const allProperties = (await Property.find(query)
-      .slice('images', 1)
-      .populate('owner', 'nameEncrypted emailEncrypted phoneEncrypted profileImage isEncrypted')
-      .sort({ createdAt: -1 }))
-      .map(p => p.toJSON());
-
-    const s = search.toLowerCase();
-    const matching = s
-      ? allProperties.filter(p =>
-          [p.title, p.description, p.location, p.propertyId, p.owner?.name, p.owner?.email]
-            .some(v => typeof v === 'string' && v.toLowerCase().includes(s)))
-      : allProperties;
-
-    const total = matching.length;
-    const properties = matching.slice((pageNum - 1) * limitNum, pageNum * limitNum);
+    // Title, description and location are encrypted, so a search runs after
+    // decryption (a database regex could never match)
+    const { paged: properties, total } = await decryptedPage(
+      () => Property.find(query)
+        .slice('images', 1)
+        .populate('owner', 'nameEncrypted emailEncrypted phoneEncrypted profileImage isEncrypted'),
+      Property, query, { skip, limit: limitNum },
+      textMatcher(search, (p) => [p.title, p.description, p.location, p.propertyId, p.owner?.name, p.owner?.email])
+    );
 
     res.json({
       data: {

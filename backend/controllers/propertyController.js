@@ -76,6 +76,7 @@ import Notification from '../models/Notification.js';
 import LeaveRequest from '../models/LeaveRequest.js';
 import { randomString } from '../crypto/random.js';
 import { parsePagination, asString } from '../utils/validation.js';
+import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
 import { getCachedList, invalidatePropertyCache } from '../utils/propertyCache.js';
 
 // List views only render the cover image; sending every base64 image made
@@ -156,25 +157,34 @@ export const getProperties = async (req, res) => {
     // Since property fields are now encrypted, most filters must be applied post-query.
     // Only non-encrypted fields (isActive, availabilityStatus) can be filtered in DB.
     const query = { isActive: true };
-    if (availabilityStatus) query.availabilityStatus = availabilityStatus;
+    if (availabilityStatus) query.availabilityStatus = { $eq: String(availabilityStatus) };
 
     const sortOptions = {};
     // Only sortBy createdAt / updatedAt is safe (non-encrypted). Default others to createdAt.
     const safeSortFields = ['createdAt', 'updatedAt'];
     const actualSortBy = safeSortFields.includes(sortBy) ? sortBy : 'createdAt';
     sortOptions[actualSortBy] = sortOrder === 'desc' ? -1 : 1;
+    sortOptions._id = sortOptions[actualSortBy]; // a fixed order between pages
 
-    // Fetch all matching docs, decrypt in memory, then apply filters + pagination
+    // The database can only pick the page when nothing has to be decrypted to
+    // choose the listings
+    const needsDecryption = Boolean(minPrice || maxPrice || bedrooms || propertyType || type || search || (lat && lng));
+    const range = needsDecryption ? {} : { skip, limit: limitNum };
+
     // Decrypted plain objects are cached briefly and shared between requests,
     // so they must not be mutated below
-    const cacheKey = JSON.stringify({ query, sortOptions });
-    let decryptedProperties = await getCachedList(cacheKey, async () => {
-      const docs = await Property.find(query)
-        .slice('images', LIST_IMAGE_SLICE)
-        .populate('owner', OWNER_FIELDS)
-        .sort(sortOptions);
-      return docs.map(p => p.toJSON());
+    const cacheKey = JSON.stringify({ query, sortOptions, range });
+    const cached = await getCachedList(cacheKey, async () => {
+      const [docs, count] = await Promise.all([
+        Property.find(query, null, range)
+          .slice('images', LIST_IMAGE_SLICE)
+          .populate('owner', OWNER_FIELDS)
+          .sort(sortOptions),
+        Property.countDocuments(query)
+      ]);
+      return { properties: await mapWithoutBlocking(docs, p => p.toJSON()), count };
     });
+    let decryptedProperties = cached.properties;
 
     // Apply post-decryption filters
     if (minPrice || maxPrice) {
@@ -218,8 +228,8 @@ export const getProperties = async (req, res) => {
       });
     }
 
-    const total = decryptedProperties.length;
-    const paged = decryptedProperties.slice(skip, skip + limitNum);
+    const total = needsDecryption ? decryptedProperties.length : cached.count;
+    const paged = needsDecryption ? decryptedProperties.slice(skip, skip + limitNum) : decryptedProperties;
 
     // Attach currentTenant if active booking exists
     const now = new Date();
@@ -605,19 +615,17 @@ export const getPropertiesByOwner = async (req, res) => {
     const { ownerId } = req.params;
     const { page: pageNum, limit: limitNum, skip } = parsePagination(req.query, { defaultLimit: 12 });
 
-    const allProperties = await Property.find({ 
-      owner: ownerId, 
-      isActive: true 
-    })
-      .slice('images', LIST_IMAGE_SLICE)
-      .populate('owner', OWNER_FIELDS)
-      .sort({ createdAt: -1 });
-
-    const total = allProperties.length;
-
-    // Decrypt and paginate
-    const decrypted = allProperties.map(p => sanitizeForViewer(p.toJSON(), req.user));
-    const paged = decrypted.slice(skip, skip + limitNum);
+    const query = { owner: { $eq: String(ownerId) }, isActive: true };
+    const [docs, total] = await Promise.all([
+      Property.find(query)
+        .slice('images', LIST_IMAGE_SLICE)
+        .populate('owner', OWNER_FIELDS)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(limitNum),
+      Property.countDocuments(query)
+    ]);
+    const paged = await mapWithoutBlocking(docs, p => sanitizeForViewer(p.toJSON(), req.user));
 
     // Add rating aggregation for owner's properties
     const propertyIds = paged.map(p => p._id);

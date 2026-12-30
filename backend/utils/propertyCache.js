@@ -8,6 +8,9 @@
  * are cleared whenever a property or its availability changes.
  */
 export const LIST_TTL_MS = 30 * 1000;
+// There is one list per page and sort order, and a list can hold the cover images
+// of up to 1,000 listings, so keep only a few
+const MAX_LISTS = 8;
 const cache = new Map(); // key -> { promise }
 
 export function getCachedList(key, load) {
@@ -32,6 +35,7 @@ export function getCachedList(key, load) {
     }
   );
   cache.set(key, entry);
+  if (cache.size > MAX_LISTS) cache.delete(cache.keys().next().value);
   return entry.promise;
 }
 
