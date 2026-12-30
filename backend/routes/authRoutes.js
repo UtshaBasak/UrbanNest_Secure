@@ -16,8 +16,10 @@ import {
 } from '../controllers/authController.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { sensitiveLimiter } from '../middleware/rateLimit.js';
+import { requireStrings } from '../utils/validation.js';
 
 const router = express.Router();
+router.use(requireStrings('email', 'password', 'newPassword', 'purpose'));
 
 // Validation rules
 const registerValidation = [

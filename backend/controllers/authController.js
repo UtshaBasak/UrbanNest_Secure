@@ -100,7 +100,7 @@ export const sendOtp = async (req, res) => {
     res.json({ message: 'Verification code sent to your email' });
   } catch (error) {
     console.error('Send OTP error:', error);
-    res.status(500).json({ message: error.message || 'Failed to send verification code' });
+    res.status(500).json({ message: 'Failed to send verification code. Please try again.' });
   }
 };
 
