@@ -19,6 +19,7 @@
     "build": "npm run build --prefix frontend",
     "start": "npm start --prefix backend",
     "lint": "npm run lint --prefix frontend",
+    "test": "npm test --prefix backend",
     "create-admin": "npm run create-admin --prefix backend"
   },
   "devDependencies": {

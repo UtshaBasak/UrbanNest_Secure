@@ -112,7 +112,7 @@ All primitives live in [`backend/crypto/`](backend/crypto) and are implemented b
 UrbanNest_Secure/
 ├── .github/
 │   ├── dependabot.yml          # Weekly dependency updates (npm + Actions)
-│   └── workflows/codeql.yml    # CodeQL security scanning
+│   └── workflows/              # Tests, linting and security scanning
 ├── backend/
 │   ├── config/                 # Env loader, MongoDB connection, e-mail service
 │   ├── controllers/            # Route handlers (auth, properties, bookings, chat, ...)
@@ -124,7 +124,9 @@ UrbanNest_Secure/
 │   │   ├── createAdmin.js      # Bootstrap the administrator account
 │   │   ├── migrations/         # One-off data migrations
 │   │   └── maintenance/        # Diagnostic and debugging utilities
-│   └── server.js               # Application entry point
+│   ├── test/                   # Backend tests (node --test)
+│   ├── app.js                  # Express app: middleware and routes
+│   └── server.js               # Entry point: database, keys, HTTP port
 ├── frontend/
 │   ├── public/                 # Static assets (logo, favicon)
 │   └── src/
@@ -213,6 +215,7 @@ Run from the **repository root**:
 | `npm run build` | Build the frontend for production (`frontend/dist`) |
 | `npm start` | Start the API in production mode |
 | `npm run lint` | Lint the frontend |
+| `npm test` | Run the backend tests (see [Running the tests](#running-the-tests)) |
 | `npm run create-admin` | Create or promote the administrator account |
 
 Data migrations, run from `backend/`:
@@ -223,6 +226,19 @@ Data migrations, run from `backend/`:
 | `npm run migrate:properties` | Encrypt legacy plaintext property data |
 | `npm run migrate:property-ids` | Assign public 8-character IDs to properties |
 | `npm run migrate:email-index` | Rebuild the unique e-mail fingerprint index |
+
+### Running the tests
+
+The backend tests start the real API against a throwaway MongoDB and never read `.env`. They need a
+local MongoDB replica set, named explicitly:
+
+```bash
+MONGO_TEST_URI="mongodb://127.0.0.1:27017/?replicaSet=rs0" npm test
+```
+
+In PowerShell, set `$env:MONGO_TEST_URI` first. The tests refuse to run against a server on another
+machine, create their own databases named `urbannest_test_*`, and drop them afterwards. No email is
+sent. GitHub Actions runs the same tests, plus the frontend lint and build, on every pull request.
 
 ## API overview
 
