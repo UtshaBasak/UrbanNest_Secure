@@ -60,7 +60,7 @@ const Chat = () => {
     // A slow reload must not pile up with the next one
     const poll = skipWhileRunning(() => loadMessages(selectedConversationId, { silent: true }));
     const interval = setInterval(() => {
-      if (!document.hidden) poll();
+      if (!document.hidden) void poll(); // loadMessages handles its own errors
     }, 5000);
     return () => clearInterval(interval);
   }, [selectedConversationId]);
