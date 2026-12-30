@@ -188,7 +188,10 @@ export const updateBookingStatus = async (req, res) => {
       return res.status(400).json({ message: 'Validation failed', errors: errors.array() });
     }
 
-    const { status, rejectionReason } = req.body;
+    // Take the status from a fixed list and the reason only as text, so nothing
+    // else from the request can reach the database update
+    const status = ['approved', 'rejected'].find((allowed) => allowed === req.body.status);
+    const rejectionReason = typeof req.body.rejectionReason === 'string' ? req.body.rejectionReason : '';
     const booking = await Booking.findById(req.params.id)
       .populate('property');
 

@@ -18,6 +18,6 @@ test('no page sends data to the outside avatar service', () => {
   assert.ok(files.length > 20);
   for (const file of files) {
     const text = readFileSync(new URL(file.replaceAll('\\', '/'), src), 'utf8');
-    assert.ok(!text.includes('ui-avatars.com'), file);
+    assert.doesNotMatch(text, /ui-avatars/, file);
   }
 });
