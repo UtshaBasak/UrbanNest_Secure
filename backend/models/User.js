@@ -105,6 +105,10 @@ userSchema.pre('save', async function () {
     if (this.isModified('phone') && this.phone) {
       this.phoneEncrypted = encrypt(this.phone, pubKey);
       this.phone = undefined;
+    } else if (this.phone === '' || this.phone === null) {
+      // Cleared by the user: the encrypted copy has to go as well
+      this.phoneEncrypted = '';
+      this.phone = undefined;
     }
     this.isEncrypted = true;
   } catch (err) {
