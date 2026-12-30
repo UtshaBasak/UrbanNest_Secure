@@ -12,11 +12,10 @@ import Otp from '../models/Otp.js';
 import RefreshToken from '../models/RefreshToken.js';
 import BlockedToken from '../models/BlockedToken.js';
 import { hashToken } from '../middleware/auth.js';
-import { sendOtpEmail } from '../config/emailService.js';
 import { fingerprint, encrypt, decrypt } from '../crypto/rsa.js';
 import { getPublicKey } from '../crypto/keyManager.js';
 import { randomString } from '../crypto/random.js';
-import { issueOtp, consumeOtp } from '../utils/otp.js';
+import { sendOtp as sendOtpCode, consumeOtp } from '../utils/otp.js';
 import { isEmailLike } from '../utils/validation.js';
 
 // ─── Token helpers ───────────────────────────────────────────────────────────
@@ -113,8 +112,7 @@ export const sendOtp = async (req, res) => {
     const recent = await Otp.findOne({ emailFingerprint: { $eq: fpRecent }, purpose: { $eq: purpose }, createdAt: { $gt: new Date(Date.now() - 60000) } });
     if (recent) return res.status(429).json({ message: 'Please wait before requesting another code' });
 
-    const otp = await issueOtp({ emailFingerprint: fpRecent, purpose });
-    await sendOtpEmail(email, otp, purpose);
+    await sendOtpCode({ email, emailFingerprint: fpRecent, purpose });
 
     res.json({ message: 'Verification code sent to your email' });
   } catch (error) {
@@ -307,8 +305,7 @@ export const login = async (req, res) => {
     // Two-factor authentication check
     if (user.twoFactorEnabled) {
       // Send OTP and return requires2FA
-      const otp = await issueOtp({ emailFingerprint: fp, purpose: '2fa-login', userId: user._id });
-      await sendOtpEmail(email, otp, '2fa-login');
+      await sendOtpCode({ email, emailFingerprint: fp, purpose: '2fa-login', userId: user._id });
 
       const tempToken = generateSessionToken({ userId: String(user._id), purpose: '2fa-pending' }, 'session', 10 * 60);
       return res.json({ message: 'Two-factor authentication required', requires2FA: true, tempToken });
@@ -414,8 +411,7 @@ export const forgotPassword = async (req, res) => {
     const fpForgot = user.emailFingerprint;
     const recent = await Otp.findOne({ emailFingerprint: fpForgot, purpose: 'forgot-password', createdAt: { $gt: new Date(Date.now() - 60000) } });
     if (!recent) {
-      const otp = await issueOtp({ emailFingerprint: fpForgot, purpose: 'forgot-password', userId: user._id });
-      await sendOtpEmail(email, otp, 'forgot-password');
+      await sendOtpCode({ email, emailFingerprint: fpForgot, purpose: 'forgot-password', userId: user._id });
     }
 
     res.json({ message: 'If an account exists with this email, a verification code has been sent.' });
