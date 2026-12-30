@@ -3,10 +3,13 @@ import mongoose from 'mongoose';
 import connectDB from '../../config/db.js';
 import User from '../../models/User.js';
 import Otp from '../../models/Otp.js';
-import { initializeAllKeys, getPublicKey } from '../../crypto/keyManager.js';
-import { fingerprint } from '../../crypto/rsa.js';
+import { initializeAllKeys, getPublicKey, getPrivateKey } from '../../crypto/keyManager.js';
+import { fingerprint, decrypt } from '../../crypto/rsa.js';
+
+const PII_FIELDS = ['name', 'email', 'phone'];
 
 async function migrate() {
+  let failures = 0;
   try {
     await connectDB();
     console.log('[migratePlaintext] Connected to DB');
@@ -34,39 +37,37 @@ async function migrate() {
       await userColl.createIndex({ emailFingerprint: 1 }, { unique: true, sparse: true });
       console.log('[migratePlaintext] Ensured unique index on emailFingerprint');
     } catch (e) {
+      failures++;
       console.error('[migratePlaintext] Could not create emailFingerprint index:', e.message || e);
     }
 
-    // Find users that still have plaintext name/email/phone stored
-    const cursor = User.find({
-      $or: [
-        { name: { $exists: true, $ne: '' } },
-        { email: { $exists: true, $ne: '' } },
-        { phone: { $exists: true, $ne: '' } }
-      ]
-    }).cursor();
+    // Find users that still have plaintext name/email/phone stored. These
+    // fields are hidden from queries by default, so ask for them by name.
+    const cursor = User.find({ $or: PII_FIELDS.map((field) => ({ [field]: { $exists: true, $nin: ['', null] } })) })
+      .select(PII_FIELDS.map((field) => `+${field}`).join(' '))
+      .cursor();
 
     let count = 0;
     for await (const user of cursor) {
       try {
-        // If already encrypted, just ensure fingerprint exists and wipe plaintext
-        if (user.isEncrypted) {
-          if ((!user.emailFingerprint || user.emailFingerprint === '') && user.email) {
-            const fp = fingerprint(user.email.toLowerCase(), pubKey);
-            await user.constructor.collection.updateOne({ _id: user._id }, { $set: { emailFingerprint: fp } });
-            console.log('[migratePlaintext] Set missing fingerprint for', String(user._id));
-          }
-          await user.constructor.collection.updateOne({ _id: user._id }, { $unset: { name: '', email: '', phone: '' } });
-          count++;
-          continue;
-        }
-
-        // Not encrypted yet — save via Mongoose so pre/post hooks run
+        // Encrypt every field that has no encrypted copy yet. Marking it as
+        // changed is what makes the pre-save hook pick it up. A field that is
+        // already encrypted keeps its newer encrypted value.
         if (user.email) user.email = user.email.toLowerCase();
-        await user.save();
+        for (const field of PII_FIELDS) {
+          if (!user[field]) continue;
+          if (user[`${field}Encrypted`]) user[field] = undefined;
+          else user.markModified(field);
+        }
+        if (user.emailEncrypted && !user.emailFingerprint) {
+          user.emailFingerprint = fingerprint(decrypt(user.emailEncrypted, getPrivateKey('user-data')), pubKey);
+        }
+        // Old records may break newer validation rules; keep their data anyway
+        await user.save({ validateBeforeSave: false });
         console.log('[migratePlaintext] Encrypted & wiped plaintext for', String(user._id));
         count++;
       } catch (err) {
+        failures++;
         console.error('[migratePlaintext] Failed processing user', String(user._id), err.message || err);
       }
     }
@@ -84,6 +85,7 @@ async function migrate() {
         await otpColl.updateOne({ _id: doc._id }, { $set: { emailFingerprint: fp }, $unset: { email: '' } });
         otpCount++;
       } catch (err) {
+        failures++;
         console.error('[migratePlaintext] Failed OTP doc', String(doc._id), err.message || err);
       }
     }
@@ -97,12 +99,17 @@ async function migrate() {
       console.error('[migratePlaintext] Could not create OTP index:', e.message || e);
     }
 
-    console.log('[migratePlaintext] Migration complete. Verify data in MongoDB.');
+    if (failures > 0) {
+      console.error(`[migratePlaintext] Finished with ${failures} failure(s). Failed records keep their plaintext.`);
+      process.exitCode = 1;
+    } else {
+      console.log('[migratePlaintext] Migration complete. Verify data in MongoDB.');
+    }
   } catch (err) {
     console.error('[migratePlaintext] Migration failed:', err.message || err);
+    process.exitCode = 1;
   } finally {
     await mongoose.disconnect();
-    process.exit(0);
   }
 }
 
