@@ -104,6 +104,17 @@ const sanitizeForViewer = (property, viewer) => {
   return p;
 };
 
+// A hidden listing is only shown to its owner, admins and tenants with a booking
+const mayView = async (property, viewer) => {
+  if (property.isActive !== false) return true;
+  if (!viewer) return false;
+  const ownerId = String(property.owner?._id || property.owner || '');
+  if (viewer.role === 'admin' || String(viewer._id) === ownerId) return true;
+  return Boolean(await Booking.exists({
+    tenant: viewer._id, property: property._id, status: { $in: ['pending', 'approved', 'completed'] }
+  }));
+};
+
 // Fields a client may set on a property; everything else (owner, propertyId,
 // encrypted blobs, timestamps) is controlled by the server.
 const EDITABLE_FIELDS = ['title', 'description', 'location', 'latitude', 'longitude',
@@ -347,7 +358,7 @@ export const getProperty = async (req, res) => {
     const propertyDoc = await Property.findById(req.params.id)
       .populate('owner', OWNER_FIELDS);
 
-    if (!propertyDoc) {
+    if (!propertyDoc || !(await mayView(propertyDoc, req.user))) {
       return res.status(404).json({ message: 'Property not found' });
     }
 
@@ -401,7 +412,7 @@ export const getPropertyByPropertyId = async (req, res) => {
     const propertyDoc = await Property.findOne({ propertyId: asString(req.params.propertyId) })
       .populate('owner', OWNER_FIELDS);
 
-    if (!propertyDoc) {
+    if (!propertyDoc || !(await mayView(propertyDoc, req.user))) {
       return res.status(404).json({ message: 'Property not found' });
     }
 
