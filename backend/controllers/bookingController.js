@@ -4,7 +4,7 @@ import Property from '../models/Property.js';
 import User from '../models/User.js';
 import LeaveRequest from '../models/LeaveRequest.js';
 import { createNotification } from './notificationController.js';
-import { isValidId, parsePagination } from '../utils/validation.js';
+import { isValidId, parsePagination, isDuplicateError } from '../utils/validation.js';
 import { rentTotal } from '../utils/rent.js';
 import { findConflicts, describePeriods, withPropertyLock, updatePropertyAvailability, releaseEndedStays } from '../utils/bookings.js';
 
@@ -114,6 +114,9 @@ export const createBooking = async (req, res) => {
     });
 
   } catch (error) {
+    if (isDuplicateError(error)) {
+      return res.status(400).json({ message: 'You already have a pending booking request for this property' });
+    }
     console.error('Create booking error:', error);
     // Date rules from the Booking model's validate hook are user errors
     if (error.name === 'ValidationError' || /date/i.test(error.message)) {

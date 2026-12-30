@@ -62,4 +62,10 @@ bookingSchema.pre('validate', function () {
   }
 });
 
+// One open request per tenant and property, also when requests arrive together
+bookingSchema.index(
+  { tenant: 1, property: 1 },
+  { name: 'one_pending_request', unique: true, partialFilterExpression: { status: 'pending' } }
+);
+
 export default mongoose.model('Booking', bookingSchema);
