@@ -107,6 +107,14 @@ export function createApp() {
   app.use(express.json({ limit: '25mb' }));
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
+  // cookie-parser turns "j:{...}" cookies into objects, which could end up as
+  // query operators in a database filter. All our cookies are plain strings.
+  app.use((req, res, next) => {
+    for (const [name, value] of Object.entries(req.cookies)) {
+      if (typeof value !== 'string') delete req.cookies[name];
+    }
+    next();
+  });
   // Every state-changing API request must carry the CSRF token (see middleware/csrf.js)
   app.use('/api', csrfProtection);
   app.get('/api/csrf-token', csrfTokenHandler);
