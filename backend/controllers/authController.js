@@ -306,7 +306,7 @@ export const refreshAccessToken = async (req, res) => {
       return res.status(401).json({ message: 'Refresh token expired. Please log in again.' });
     }
 
-    // IP / User-Agent check
+    // IP check
     const clientIp = req.ip || '';
     if (process.env.NODE_ENV === 'production' && record.ip && record.ip !== clientIp) {
       await RefreshToken.deleteMany({ userId: record.userId });

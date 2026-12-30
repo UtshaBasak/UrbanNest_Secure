@@ -12,9 +12,11 @@ import { encrypt as rsaEncrypt } from '../crypto/rsa.js';
 import { isValidId, isDuplicateError } from '../utils/validation.js';
 import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
 
-// Conversation private keys are stored RSA-encrypted ("rsa:<ciphertext>") so a
-// database dump alone cannot decrypt messages. Older conversations stored the
-// scalar in plaintext; those are still readable and get wrapped on next send.
+// Conversation private keys are stored RSA-encrypted ("rsa:<ciphertext>"), so a
+// copy of this collection alone cannot decrypt messages. A copy of the whole
+// database can, because the RSA keys are stored there too (see the README).
+// Older conversations stored the scalar in plaintext; those are still readable
+// and get wrapped on next send.
 const WRAPPED_PREFIX = 'rsa:';
 
 function wrapPrivateKey(scalar) {

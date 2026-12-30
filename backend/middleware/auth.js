@@ -27,7 +27,8 @@ function isIssuedBeforePasswordChange(decoded, user) {
 
 /**
  * Verify session token (RSA + CBC-MAC) from HTTP-only cookie.
- * Enforces: token validity, blocklist check, IP/User-Agent binding.
+ * Enforces: token validity, blocklist check, password expiry and, in
+ * production, that the client IP is still the same.
  */
 export const authenticateToken = async (req, res, next) => {
   try {
@@ -59,7 +60,7 @@ export const authenticateToken = async (req, res, next) => {
       return res.status(401).json({ message: 'Invalid token.' });
     }
 
-    // IP / User-Agent binding: warn but don't block in dev
+    // IP binding: warn but don't block in dev
     const clientIp = req.ip || req.connection?.remoteAddress || '';
     if (decoded.ip && decoded.ip !== clientIp) {
       console.warn(`[Auth] IP mismatch: token=${decoded.ip}, request=${clientIp}`);
