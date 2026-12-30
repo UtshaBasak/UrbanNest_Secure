@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { encrypt, decrypt } from '../crypto/rsa.js';
 import { getPublicKey, getPrivateKey } from '../crypto/keyManager.js';
 import { randomString } from '../crypto/random.js';
+import { wipeEncryptedPlaintext } from '../utils/plaintext.js';
 
 // Function to generate unique 8-character alphanumeric ID
 const generateUniquePropertyId = () => {
@@ -204,14 +205,15 @@ propertySchema.pre('save', async function () {
 });
 
 // ─── Post-save: Wipe plaintext from MongoDB immediately ─────────────────────
+// A field that was never encrypted (old records) is left for the migration.
 propertySchema.post('save', async function () {
   try {
-    await this.constructor.collection.updateOne(
-      { _id: this._id },
-      { $unset: { title: '', description: '', location: '', latitude: '',
-                  longitude: '', price: '', bedrooms: '', bathrooms: '',
-                  area: '', size: '', propertyType: '', type: '',
-                  coordinates: '' } }
+    await wipeEncryptedPlaintext(
+      this.constructor.collection,
+      this._id,
+      ['title', 'description', 'location', 'latitude', 'longitude', 'price', 'bedrooms',
+        'bathrooms', 'area', 'size', 'propertyType', 'type'],
+      { coordinates: ['latitude', 'longitude'] }
     );
   } catch (err) {
     console.error('[Property] Failed to wipe plaintext after save:', err.message);
