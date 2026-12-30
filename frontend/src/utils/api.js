@@ -303,7 +303,8 @@ export const searchUsers = async (query) => {
 
 export const canViewTenantContact = async (userId) => {
   const response = await fetch(`${API_BASE_URL}/users/${userId}/can-view-contact`, { credentials: 'include' });
-  return handleResponse(response);
+  // This endpoint answers { canView } without the usual `data` wrapper
+  return Boolean((await handleResponse(response)).canView);
 };
 
 // ─── Favourites ───────────────────────────────────────────────────────────────
