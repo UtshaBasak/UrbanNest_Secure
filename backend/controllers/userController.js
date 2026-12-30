@@ -282,6 +282,7 @@ export const searchUsers = async (req, res) => {
     // Fetch a broad set, decrypt, filter in-memory (plaintext PII not in DB)
     const query = { isActive: true };
     if (['owner', 'tenant', 'admin'].includes(role)) query.role = role;
+    if (query.role) query.role = { $eq: String(query.role) };
     // Photos are large, so load them only for the users that are returned
     const rawUsers = await User.find(query).select('-profileImage');
     const searchLower = q.trim().toLowerCase();
