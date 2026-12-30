@@ -1,6 +1,7 @@
 import Booking from '../models/Booking.js';
 import Property from '../models/Property.js';
 import { randomString } from '../crypto/random.js';
+import { invalidatePropertyCache } from './propertyCache.js';
 
 const LOCK_MS = 10 * 1000;
 const WAIT_MS = 5 * 1000;
@@ -50,3 +51,63 @@ export async function withPropertyLock(propertyId, work) {
     await Property.updateOne({ _id: propertyId, 'bookingLock.token': token }, { $unset: { bookingLock: 1 } }, options);
   }
 }
+
+const currentStays = (filter = {}) => {
+  const now = new Date();
+  return Booking.distinct('property', { ...filter, status: 'approved', startDate: { $lte: now }, endDate: { $gte: now } });
+};
+
+async function setAvailability(filter, next) {
+  const { modifiedCount } = await Property.updateMany(filter, {
+    availabilityStatus: next,
+    bookedBySystem: next === 'Booked'
+  });
+  if (modifiedCount > 0) invalidatePropertyCache();
+}
+
+/**
+ * Update a property's availability after one of its approved bookings changed.
+ * A status the owner chose by hand is left alone.
+ */
+export async function updatePropertyAvailability(propertyId) {
+  const isOccupied = (await currentStays({ property: propertyId })).length > 0;
+  if (isOccupied) await setAvailability({ _id: propertyId, availabilityStatus: 'Available' }, 'Booked');
+  else await setAvailability({ _id: propertyId, availabilityStatus: 'Booked', bookedBySystem: { $ne: false } }, 'Available');
+}
+
+/**
+ * Make listings available again whose stay has ended. Nothing happens in the
+ * app at the moment a stay ends, so this runs before listings are read or
+ * booked.
+ *
+ * Only a "Booked" that the app set itself is released. Listings from before
+ * that was recorded are released if they ever had an approved booking.
+ */
+export async function releaseEndedStays() {
+  const booked = await Property.find({ availabilityStatus: 'Booked', bookedBySystem: { $ne: false } })
+    .select('bookedBySystem').lean();
+  if (booked.length === 0) return;
+
+  const ids = booked.map((p) => p._id);
+  const occupied = new Set((await currentStays({ property: { $in: ids } })).map(String));
+  const unrecorded = booked.filter((p) => p.bookedBySystem === undefined).map((p) => p._id);
+  const hadStay = new Set((await Booking.distinct('property', {
+    property: { $in: unrecorded }, status: { $in: ['approved', 'completed'] }
+  })).map(String));
+
+  const ended = booked
+    .filter((p) => !occupied.has(String(p._id)) && (p.bookedBySystem || hadStay.has(String(p._id))))
+    .map((p) => p._id);
+  if (ended.length > 0) await setAvailability({ _id: { $in: ended }, availabilityStatus: 'Booked' }, 'Available');
+}
+
+/** Route middleware for pages that show listings. */
+export const withCurrentAvailability = async (req, res, next) => {
+  try {
+    await releaseEndedStays();
+  } catch (error) {
+    // Showing an outdated status is better than showing no listings
+    console.error('Could not refresh availability:', error.message);
+  }
+  next();
+};

@@ -3,38 +3,8 @@ import Booking from '../models/Booking.js';
 import Property from '../models/Property.js';
 import LeaveRequest from '../models/LeaveRequest.js';
 import { createNotification } from './notificationController.js';
-import { invalidatePropertyCache } from '../utils/propertyCache.js';
 import { isValidId, parsePagination } from '../utils/validation.js';
-import { findConflicts, describePeriods, withPropertyLock } from '../utils/bookings.js';
-
-// Helper function to check if property is currently occupied
-const isPropertyCurrentlyOccupied = async (propertyId) => {
-  const now = new Date();
-  const currentBookings = await Booking.find({
-    property: propertyId,
-    status: 'approved',
-    startDate: { $lte: now },
-    endDate: { $gte: now }
-  });
-  return currentBookings.length > 0;
-};
-
-// Helper function to update property availability based on current bookings.
-// Only toggles between Available and Booked so a status the owner set by hand
-// (e.g. "Not Available") is never overwritten.
-const updatePropertyAvailability = async (propertyId) => {
-  const property = await Property.findById(propertyId).select('availabilityStatus availability');
-  if (!property) return;
-  const current = property.availabilityStatus || property.availability;
-  const isOccupied = await isPropertyCurrentlyOccupied(propertyId);
-  let next = current;
-  if (isOccupied) next = 'Booked';
-  else if (current === 'Booked') next = 'Available';
-  if (next !== current) {
-    await Property.updateOne({ _id: propertyId }, { availabilityStatus: next, availability: next });
-    invalidatePropertyCache();
-  }
-};
+import { findConflicts, describePeriods, withPropertyLock, updatePropertyAvailability, releaseEndedStays } from '../utils/bookings.js';
 
 // @desc Create booking request
 // @route POST /api/bookings
@@ -55,6 +25,7 @@ export const createBooking = async (req, res) => {
     }
 
     // Check if property exists and is available
+    await releaseEndedStays();
     const property = await Property.findOne({ _id: { $eq: propertyId } });
     if (!property || property.isActive === false) {
       return res.status(404).json({ message: 'Property not found' });

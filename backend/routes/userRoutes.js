@@ -20,6 +20,7 @@ import {
 import { authenticateToken, optionalAuth, authorize } from '../middleware/auth.js';
 import { sensitiveLimiter } from '../middleware/rateLimit.js';
 import { validateIds } from '../utils/validation.js';
+import { withCurrentAvailability } from '../utils/bookings.js';
 
 const router = express.Router();
 
@@ -48,7 +49,7 @@ router.post('/me/favourites', authenticateToken, addFavourite);
 router.delete('/me/favourites/:itemType/:itemId', authenticateToken, validateIds('itemId'), removeFavourite);
 // Contact visibility check (must be above '/:id' to avoid shadowing)
 router.get('/:id/can-view-contact', authenticateToken, validateIds('id'), canViewTenantContact);
-router.get('/:id', validateIds('id'), optionalAuth, getUser);
+router.get('/:id', validateIds('id'), optionalAuth, withCurrentAvailability, getUser);
 
 router.put('/:id/status', 
   authenticateToken, 
