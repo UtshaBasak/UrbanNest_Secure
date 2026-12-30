@@ -2,12 +2,10 @@ import User from '../models/User.js';
 import Property from '../models/Property.js';
 import Booking from '../models/Booking.js';
 import Review from '../models/Review.js';
-import Notification from '../models/Notification.js';
 import UserRating from '../models/UserRating.js';
 import RefreshToken from '../models/RefreshToken.js';
 import { validationResult } from 'express-validator';
-import mongoose from 'mongoose';
-import { invalidatePropertyCache } from '../utils/propertyCache.js';
+import { deleteUserCompletely } from '../utils/deleteData.js';
 import { setAuthCookies } from './authController.js';
 import { validatePasswordPolicy } from '../utils/passwordPolicy.js';
 import { fingerprint } from '../crypto/rsa.js';
@@ -319,37 +317,16 @@ export const updateUserStatus = async (req, res) => {
 
 // @desc Delete a user (Admin or self)
 export const deleteUser = async (req, res) => {
-  const targetId = req.params.id;
-  const isAdmin = req.user && req.user.role === 'admin';
-  if (!isAdmin) return res.status(403).json({ message: 'Forbidden' });
-  if (!(await User.exists({ _id: targetId }))) return res.status(404).json({ message: 'User not found' });
-  const session = await mongoose.startSession();
   try {
-    await session.withTransaction(async () => {
-      const user = await User.findById(targetId).session(session);
-      if (!user) throw new Error('User not found');
-      let propertyIds = [];
-      if (user.role === 'owner') {
-        const properties = await Property.find({ owner: targetId }, '_id').session(session);
-        propertyIds = properties.map(p => p._id);
-      }
-      await Promise.all([
-        invalidatePropertyCache(),
-        propertyIds.length ? Property.deleteMany({ _id: { $in: propertyIds } }).session(session) : Promise.resolve(),
-        Booking.deleteMany({ $or: [{ tenant: targetId }, { property: { $in: propertyIds } }] }).session(session),
-        Review.deleteMany({ $or: [{ tenant: targetId }, { property: { $in: propertyIds } }] }).session(session),
-        Notification.deleteMany({ user: targetId }).session(session),
-        UserRating.deleteMany({ $or: [{ rater: targetId }, { ratee: targetId }] }).session(session),
-      ]);
-      await User.findByIdAndDelete(targetId).session(session);
-    });
-    await RefreshToken.deleteMany({ userId: targetId });
+    const isAdmin = req.user && req.user.role === 'admin';
+    if (!isAdmin) return res.status(403).json({ message: 'Forbidden' });
+    const target = await User.findById(req.params.id).select('_id');
+    if (!target) return res.status(404).json({ message: 'User not found' });
+    await deleteUserCompletely(target._id);
     res.json({ message: 'User and related data deleted successfully' });
   } catch (error) {
     console.error('Delete user error:', error);
     res.status(500).json({ message: 'Server error during deletion' });
-  } finally {
-    session.endSession();
   }
 };
 

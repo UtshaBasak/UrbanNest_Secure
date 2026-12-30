@@ -2,7 +2,7 @@ import User from '../models/User.js';
 import Property from '../models/Property.js';
 import UserRating from '../models/UserRating.js';
 import mongoose from 'mongoose';
-import { invalidatePropertyCache } from '../utils/propertyCache.js';
+import { deleteUserCompletely, deletePropertyCompletely } from '../utils/deleteData.js';
 import { parsePagination, asString } from '../utils/validation.js';
 import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
 
@@ -166,76 +166,21 @@ export const getProperties = async (req, res) => {
 // @route DELETE /api/admin/users/:id
 // @access Private (Admin only)
 export const deleteUserById = async (req, res) => {
-  const userId = req.params.id;
-  const session = await mongoose.startSession();
-
   try {
-    await session.withTransaction(async () => {
-      // Find the user to delete
-      const user = await User.findById(userId).session(session);
-      if (!user) {
-        throw new Error('User not found');
-      }
+    const user = await User.findById(req.params.id).select('role');
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    if (user._id.equals(req.user._id)) {
+      return res.status(403).json({ message: 'Cannot delete your own admin account' });
+    }
+    if (user.role === 'admin') {
+      return res.status(403).json({ message: 'Cannot delete admin accounts' });
+    }
 
-      // Prevent admin from deleting themselves
-      if (req.user._id.toString() === userId) {
-        throw new Error('Cannot delete your own admin account');
-      }
-
-      // Prevent deleting other admins
-      if (user.role === 'admin') {
-        throw new Error('Cannot delete admin accounts');
-      }
-
-      // If it's an owner, we need to cascade delete their properties and related data
-      let propertyIds = [];
-      if (user.role === 'owner') {
-        const properties = await Property.find({ owner: userId }, '_id').session(session);
-        propertyIds = properties.map(p => p._id);
-
-        // Delete owner's properties
-        await Property.deleteMany({ owner: userId }).session(session);
-        invalidatePropertyCache();
-      }
-
-      // Delete user's bookings (as tenant or bookings for their properties)
-      const bookingFilter = user.role === 'owner'
-        ? { $or: [{ tenant: userId }, { property: { $in: propertyIds } }] }
-        : { tenant: userId };
-      await mongoose.model('Booking').deleteMany(bookingFilter).session(session);
-
-      // Delete user's reviews (as tenant or reviews for their properties)
-      const reviewFilter = user.role === 'owner'
-        ? { $or: [{ tenant: userId }, { property: { $in: propertyIds } }] }
-        : { tenant: userId };
-      await mongoose.model('Review').deleteMany(reviewFilter).session(session);
-
-      // Delete user's notifications
-      await mongoose.model('Notification').deleteMany({ user: userId }).session(session);
-
-      // Delete user's ratings (given and received)
-      await UserRating.deleteMany({
-        $or: [{ rater: userId }, { ratee: userId }]
-      }).session(session);
-
-      // Finally, delete the user
-      await User.findByIdAndDelete(userId).session(session);
-    });
-
+    await deleteUserCompletely(user._id);
     res.json({ message: 'User and related data deleted successfully' });
-
   } catch (error) {
     console.error('Delete user error:', error);
-    if (error.message === 'User not found') {
-      return res.status(404).json({ message: 'User not found' });
-    }
-    if (error.message === 'Cannot delete your own admin account' ||
-        error.message === 'Cannot delete admin accounts') {
-      return res.status(403).json({ message: error.message });
-    }
     res.status(500).json({ message: 'Server error during user deletion' });
-  } finally {
-    session.endSession();
   }
 };
 
@@ -243,44 +188,15 @@ export const deleteUserById = async (req, res) => {
 // @route DELETE /api/admin/properties/:id
 // @access Private (Admin only)
 export const deletePropertyById = async (req, res) => {
-  const propertyId = req.params.id;
-  const session = await mongoose.startSession();
-
   try {
-    await session.withTransaction(async () => {
-      // Check if property exists
-      const property = await Property.findById(propertyId).session(session);
-      if (!property) {
-        throw new Error('Property not found');
-      }
+    const property = await Property.findById(req.params.id).select('_id');
+    if (!property) return res.status(404).json({ message: 'Property not found' });
 
-      // Delete related bookings
-      await mongoose.model('Booking').deleteMany({ property: propertyId }).session(session);
-
-      // Delete related reviews
-      await mongoose.model('Review').deleteMany({ property: propertyId }).session(session);
-
-      // Remove from user favourites
-      await User.updateMany(
-        { 'favourites.itemId': propertyId, 'favourites.itemType': 'property' },
-        { $pull: { favourites: { itemId: propertyId, itemType: 'property' } } }
-      ).session(session);
-
-      // Delete the property
-      await Property.findByIdAndDelete(propertyId).session(session);
-      invalidatePropertyCache();
-    });
-
+    await deletePropertyCompletely(property._id);
     res.json({ message: 'Property and related data deleted successfully' });
-
   } catch (error) {
     console.error('Delete property error:', error);
-    if (error.message === 'Property not found') {
-      return res.status(404).json({ message: 'Property not found' });
-    }
     res.status(500).json({ message: 'Server error during property deletion' });
-  } finally {
-    session.endSession();
   }
 };
 

@@ -72,10 +72,9 @@ import Property from '../models/Property.js';
 import User from '../models/User.js';
 import Booking from '../models/Booking.js';
 import Review from '../models/Review.js';
-import Notification from '../models/Notification.js';
-import LeaveRequest from '../models/LeaveRequest.js';
 import { randomString } from '../crypto/random.js';
 import { parsePagination, asString } from '../utils/validation.js';
+import { deletePropertyCompletely } from '../utils/deleteData.js';
 import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
 import { getCachedList, invalidatePropertyCache } from '../utils/propertyCache.js';
 
@@ -575,29 +574,7 @@ export const deleteProperty = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    const propertyId = property._id;
-    const bookingIds = await Booking.find({ property: propertyId }).distinct('_id');
-
-    // ── Cascade delete all related data ─────────────────────────────────────
-    await Promise.all([
-      // Delete all bookings for this property
-      Booking.deleteMany({ property: propertyId }),
-      // Delete all reviews for this property
-      Review.deleteMany({ property: propertyId }),
-      // Delete all notifications that reference this property
-      Notification.deleteMany({ 'meta.propertyId': propertyId }),
-      // Delete leave requests tied to this property
-      LeaveRequest.deleteMany({ booking: { $in: bookingIds } }),
-      // Remove property from every user's favourites array
-      User.updateMany(
-        { 'favourites.itemId': propertyId },
-        { $pull: { favourites: { itemId: propertyId } } }
-      ),
-    ]);
-
-    // Hard delete the property itself
-    await Property.findByIdAndDelete(propertyId);
-    invalidatePropertyCache();
+    await deletePropertyCompletely(property._id);
 
     res.json({ message: 'Property and all related data deleted successfully' });
 
