@@ -1,6 +1,7 @@
 import { validationResult } from 'express-validator';
 import Booking from '../models/Booking.js';
 import Property from '../models/Property.js';
+import User from '../models/User.js';
 import LeaveRequest from '../models/LeaveRequest.js';
 import { createNotification } from './notificationController.js';
 import { isValidId, parsePagination } from '../utils/validation.js';
@@ -32,6 +33,11 @@ export const createBooking = async (req, res) => {
     }
     const availability = property.availability || property.availabilityStatus;
     if (availability !== 'Available') {
+      return res.status(400).json({ message: 'Property is not available for booking' });
+    }
+
+    // Nobody could answer a request for the listing of a deactivated owner
+    if (!(await User.exists({ _id: property.owner, isActive: true }))) {
       return res.status(400).json({ message: 'Property is not available for booking' });
     }
 
