@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 
 // Lowest version without a known vulnerability
 const PATCHED = {
-  backend: { minimatch: '11.0.25', semver: '7.8.6' }
+  backend: { minimatch: '11.0.25', semver: '7.8.6' },
+  frontend: { minimatch: '11.0.25', zod: '4.6.6', semver: '6.3.2' }
 };
 
 const compare = (a, b) => {
