@@ -22,7 +22,7 @@ async function tellSavers(propertyId, kind, title, describe) {
     if (savers.length === 0) return;
 
     const unread = new Set((await Notification.find({
-      user: { $in: savers }, read: false, 'meta.kind': kind, link: { $eq: String(link) }
+      user: { $in: savers.map(String) }, read: false, 'meta.kind': kind, link: { $eq: String(link) }
     }).distinct('user')).map(String));
     const people = savers.filter((id) => !unread.has(String(id)));
     if (people.length === 0) return;

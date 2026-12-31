@@ -3,7 +3,8 @@ import { siteUrl } from '../config/site.js';
 import User from '../models/User.js';
 
 // Gmail allows a few hundred emails a day, shared with the sign-in codes. These
-// limits always leave room for the codes, and stop one person being flooded.
+// limits leave room for the codes, and stop one person being flooded. They are
+// kept in memory, so they start again when the server restarts.
 const MAX_PER_DAY = 200;
 const MAX_PER_PERSON = 10;
 let today = { date: '', total: 0, perPerson: new Map() };
