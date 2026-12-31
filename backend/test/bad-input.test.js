@@ -45,3 +45,13 @@ test('routes with a fixed name are not mistaken for ids', async () => {
   assert.equal((await clients.tenant.put('/api/notifications/read-all')).status, 200);
   assert.equal((await clients.tenant.put('/api/notifications/unread-all')).status, 200);
 });
+
+test('login and sign-up without any details say what is missing', async () => {
+  for (const route of ['/api/auth/login', '/api/auth/register']) {
+    for (const body of [undefined, {}, { password: PASSWORD }]) {
+      const res = await clients.anonymous.request('POST', route, body);
+      assert.equal(res.status, 400, `${route} ${res.text}`);
+      assert.match(res.text, /Please enter a valid email/);
+    }
+  }
+});
