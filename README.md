@@ -142,6 +142,7 @@ UrbanNest_Secure/
 │       ├── context/            # Auth and theme providers
 │       ├── pages/              # Application views
 │       └── utils/              # API client helpers
+├── docs/DEPLOYMENT.md          # Going online, and setting up the optional services
 ├── .env.example                # Environment variable template
 └── package.json                # Workspace scripts (dev, build, start)
 ```
@@ -184,7 +185,8 @@ Then edit `.env` in the **repository root**:
 | :--- | :---: | :--- |
 | `MONGO_URI` | ✅ | MongoDB connection string |
 | `EMAIL_USER` | ✅ | Gmail address that sends OTP e-mails |
-| `EMAIL_PASS` | ✅ | Gmail App Password |
+| `EMAIL_PASS` | ✅ | Gmail App Password. Not needed with the three `GMAIL_` values |
+| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` | | Send email through Gmail's web API instead. Needed on Render's free plan, which blocks the mail ports. See [Deployment](docs/DEPLOYMENT.md#email) |
 | `PORT` | | API port (default `5000`). `npm run dev` expects `5000`; for another port, also change the proxy in `frontend/vite.config.js` |
 | `NODE_ENV` | | `development` or `production`. **Set `production` on a real server**: otherwise cookies are not `Secure`, HTTPS is not enforced and every website origin is allowed |
 | `CLIENT_URL` | | Frontend origin added to the CORS allow-list |
@@ -284,6 +286,8 @@ Roles are enforced on the server by the `authorize(...)` middleware in [`backend
 
 ## Deployment
 
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) has the steps for Render and for email.
+
 In production the Express server also serves the built frontend:
 
 ```bash
@@ -292,6 +296,7 @@ npm run build
 NODE_ENV=production npm start
 ```
 
+Set `NODE_ENV` only for the last command: during installation it would leave out the build tools.
 In PowerShell, run `$env:NODE_ENV = 'production'` first and then `npm start`. `npm start` alone does
 not turn on production mode.
 

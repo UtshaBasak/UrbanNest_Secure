@@ -9,6 +9,25 @@ import { randomString } from '../../crypto/random.js';
 
 process.env.NODE_ENV = 'test';
 
+// Settings of this computer must not switch on a real service
+for (const name of Object.keys(process.env)) {
+  if (/^(EMAIL|GMAIL|GOOGLE|TURNSTILE|ADMIN|RENDER)_|^CLIENT_URL$/.test(name)) delete process.env[name];
+}
+
+/**
+ * Stand-ins for outside services: host name -> (url, options) => Response.
+ * A request to any other host fails, so no test can reach the internet.
+ */
+export const outside = new Map();
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (input, options) => {
+  const url = new URL(typeof input === 'string' ? input : input.url ?? input);
+  if (LOCAL_HOSTS.has(url.hostname)) return realFetch(input, options);
+  const answer = outside.get(url.hostname);
+  if (!answer) throw new Error(`Tests may not contact ${url.hostname}`);
+  return answer(url, options);
+};
+
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** Returns a URI for a fresh test database, or throws if the server is not safe to use. */
