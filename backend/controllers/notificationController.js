@@ -1,11 +1,14 @@
 import Notification from '../models/Notification.js';
 import { parsePagination } from '../utils/validation.js';
+import { sendUpdateEmail } from '../utils/updateEmails.js';
 import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
 
-// Create a notification
+// Create a notification, and tell the person by email as well. The title becomes
+// the subject, so it must not contain names or listing titles.
 export const createNotification = async ({ user, title, message, link = '', meta = {} }) => {
   const notif = new Notification({ user, title, message, link, meta });
   await notif.save();
+  void sendUpdateEmail(user, title, link || undefined); // nobody waits for the email
   return notif;
 };
 

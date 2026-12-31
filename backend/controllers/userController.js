@@ -161,6 +161,11 @@ export const updateUserProfile = async (req, res) => {
     if (updates.profileImage !== undefined && typeof updates.profileImage !== 'string') {
       return res.status(400).json({ message: 'Invalid profile image' });
     }
+    // Nobody else decides about the emails somebody gets
+    if (isSelf && req.body.emailUpdates !== undefined) {
+      if (typeof req.body.emailUpdates !== 'boolean') return res.status(400).json({ message: 'emailUpdates must be true or false' });
+      updates.emailUpdates = req.body.emailUpdates;
+    }
     const user = await User.findById(targetId);
     if (!user) return res.status(404).json({ message: 'User not found' });
     for (const [field, val] of Object.entries(updates)) user[field] = val;

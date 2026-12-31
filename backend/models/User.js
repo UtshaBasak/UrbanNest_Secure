@@ -69,6 +69,7 @@ const userSchema = new mongoose.Schema({
   // ── Status flags ──────────────────────────────────────────────────────────
   isActive:          { type: Boolean, default: true },
   isEmailVerified:   { type: Boolean, default: false },
+  emailUpdates:      { type: Boolean, default: true }, // news about bookings by email
   twoFactorEnabled:  { type: Boolean, default: false },
   passwordChangedAt: { type: Date,    default: null },
   failedLoginAttempts: { type: Number, default: 0, select: false },

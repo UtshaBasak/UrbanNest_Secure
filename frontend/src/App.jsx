@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation } from
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import Navbar from './components/Navbar';
+import BackToTop from './components/BackToTop';
 import ProtectedRoute from './components/ProtectedRoute';
 import ErrorBoundary from './components/ErrorBoundary';
 
@@ -69,6 +70,7 @@ function App() {
           <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 transition-colors duration-200">
             <PasswordExpiryGuard>
               <Navbar />
+              <BackToTop />
               <main className="pt-20">
                 <RouteErrorBoundary>
                 <Suspense fallback={<PageLoader />}>

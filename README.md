@@ -72,6 +72,8 @@ UrbanNest Secure is a full-stack MERN application for renting residential proper
 - Optional sign-in with Google, for sites that set it up
 - Optional bot check by Cloudflare Turnstile on the sign-in, sign-up and password forms
 - Optional e-mail two-factor authentication on login
+- News by email about bookings and leave requests, without names or listing titles, with a switch in the profile settings
+- A message when a saved home costs less or is free again
 - In-app notifications, light and dark themes, and a responsive UI
 
 ## Security architecture

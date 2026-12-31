@@ -2,6 +2,7 @@ import Booking from '../models/Booking.js';
 import Property from '../models/Property.js';
 import { randomString } from '../crypto/random.js';
 import { invalidatePropertyCache } from './propertyCache.js';
+import { announceFree } from './savedAlerts.js';
 
 const LOCK_MS = 10 * 1000;
 const WAIT_MS = 5 * 1000;
@@ -57,12 +58,22 @@ const currentStays = (filter = {}) => {
   return Booking.distinct('property', { ...filter, status: 'approved', startDate: { $lte: now }, endDate: { $gte: now } });
 };
 
-async function setAvailability(filter, next) {
-  const { modifiedCount } = await Property.updateMany(filter, {
-    availabilityStatus: next,
-    bookedBySystem: next === 'Booked'
-  });
+async function markBooked(propertyId) {
+  const { modifiedCount } = await Property.updateOne(
+    { _id: propertyId, availabilityStatus: 'Available' }, { availabilityStatus: 'Booked', bookedBySystem: true }
+  );
   if (modifiedCount > 0) invalidatePropertyCache();
+}
+
+async function markFree(propertyId) {
+  const { modifiedCount } = await Property.updateOne(
+    { _id: propertyId, availabilityStatus: 'Booked', bookedBySystem: { $ne: false } },
+    { availabilityStatus: 'Available', bookedBySystem: false }
+  );
+  // Of several requests at once, only the one that made the change tells people
+  if (modifiedCount === 0) return;
+  invalidatePropertyCache();
+  await announceFree(propertyId);
 }
 
 /**
@@ -71,8 +82,8 @@ async function setAvailability(filter, next) {
  */
 export async function updatePropertyAvailability(propertyId) {
   const isOccupied = (await currentStays({ property: propertyId })).length > 0;
-  if (isOccupied) await setAvailability({ _id: propertyId, availabilityStatus: 'Available' }, 'Booked');
-  else await setAvailability({ _id: propertyId, availabilityStatus: 'Booked', bookedBySystem: { $ne: false } }, 'Available');
+  if (isOccupied) await markBooked(propertyId);
+  else await markFree(propertyId);
 }
 
 /**
@@ -98,7 +109,7 @@ export async function releaseEndedStays() {
   const ended = booked
     .filter((p) => !occupied.has(String(p._id)) && (p.bookedBySystem || hadStay.has(String(p._id))))
     .map((p) => p._id);
-  if (ended.length > 0) await setAvailability({ _id: { $in: ended }, availabilityStatus: 'Booked' }, 'Available');
+  for (const propertyId of ended) await markFree(propertyId);
 }
 
 /** Route middleware for pages that show listings. */
