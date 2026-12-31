@@ -52,6 +52,7 @@ async function sendWithGmailApi(mail) {
 
 const sendWithAppPassword = (mail) => nodemailer.createTransport({
   service: 'gmail',
+  requireTLS: true,
   auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS }
 }).sendMail(mail);
 
