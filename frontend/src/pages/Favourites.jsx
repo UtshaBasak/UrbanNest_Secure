@@ -29,7 +29,7 @@ const Favourites = () => {
         setLoading(false);
       }
     };
-    if (user?.role === 'tenant') load();
+    if (user?.role === 'tenant') void load();
   }, [user?.role]);
 
   const onRemove = async (itemType, itemId) => {

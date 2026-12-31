@@ -54,7 +54,7 @@ const ProfileStatus = () => {
         setLoading(false);
       }
     };
-    if (user) load();
+    if (user) void load();
   }, [user, isOwner, isAdmin]);
 
   // No category grouping per requirement

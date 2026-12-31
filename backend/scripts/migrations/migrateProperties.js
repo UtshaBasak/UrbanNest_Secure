@@ -78,4 +78,4 @@ const migrateProperties = async () => {
   }
 };
 
-migrateProperties();
+void migrateProperties();

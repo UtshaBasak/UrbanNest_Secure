@@ -38,7 +38,7 @@ const LeaveRequests = () => {
   };
 
   useEffect(() => {
-    fetchItems();
+    void fetchItems();
   }, []);
 
   const handleDecision = async (id, approve) => {

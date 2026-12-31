@@ -36,7 +36,7 @@ const Notifications = () => {
   };
 
   useEffect(() => {
-    load();
+    void load();
     timerRef.current = setInterval(() => load({ silent: true }), POLL_MS);
     return () => timerRef.current && clearInterval(timerRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -155,7 +155,7 @@ const Notifications = () => {
     } catch (e) {
       alert('Bulk delete failed');
       // Reload from server to ensure consistency
-      load({ silent: true });
+      void load({ silent: true });
     } finally {
       setBulkLoading(false);
     }

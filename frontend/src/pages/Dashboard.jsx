@@ -72,7 +72,7 @@ const UserDashboard = () => {
 
   useEffect(() => {
     if (user) {
-      fetchDashboardData();
+      void fetchDashboardData();
     }
   }, [user, refreshKey]);
 
@@ -138,7 +138,7 @@ const UserDashboard = () => {
   const handleBookingStatusUpdate = async (bookingId, status) => {
     try {
       await updateBookingStatus(bookingId, status);
-      fetchDashboardData(); // Refresh data
+      void fetchDashboardData(); // Refresh data
       if (status === 'approved') {
         alert('Booking approved successfully!');
       } else if (status === 'rejected') {
@@ -156,7 +156,7 @@ const UserDashboard = () => {
     if (window.confirm('Are you sure you want to delete this property? This action cannot be undone.')) {
       try {
         await deleteProperty(propertyId);
-        fetchDashboardData(); // Refresh data
+        void fetchDashboardData(); // Refresh data
         alert('Property deleted successfully');
       } catch (error) {
         console.error('Error deleting property:', error);
@@ -169,7 +169,7 @@ const UserDashboard = () => {
     if (window.confirm('Are you sure you want to delete this booking?')) {
       try {
         await deleteBooking(bookingId);
-        fetchDashboardData(); // Refresh data
+        void fetchDashboardData(); // Refresh data
         alert('Booking deleted successfully');
       } catch (error) {
         console.error('Error deleting booking:', error);
@@ -643,7 +643,7 @@ const UserDashboard = () => {
                               if (window.confirm('Are you sure you want to delete this review?')) {
                                 try {
                                   await deleteReview(review._id);
-                                  fetchDashboardData();
+                                  void fetchDashboardData();
                                   alert('Review deleted successfully');
                                 } catch (error) {
                                   console.error('Error deleting review:', error);

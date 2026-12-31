@@ -64,7 +64,7 @@ const Home = () => {
         setLoadingRecentlyViewed(false);
       }
     };
-    fetchRecentlyViewed();
+    void fetchRecentlyViewed();
   }, []);
 
   useEffect(() => {
@@ -87,7 +87,7 @@ const Home = () => {
         setLoading(false);
       }
     };
-    fetchProperties();
+    void fetchProperties();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
@@ -104,7 +104,7 @@ const Home = () => {
         setLoadingLatest(false);
       }
     };
-    fetchLatest();
+    void fetchLatest();
   }, []);
 
   return (

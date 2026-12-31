@@ -45,7 +45,7 @@ export default function Compare() {
       }));
       setProperties([results[0] || null, results[1] || null]);
     }
-    fetchProps();
+    void fetchProps();
   }, [compareIds]);
 
   // Works on the displayed slots, so a deleted/missing property can still be removed

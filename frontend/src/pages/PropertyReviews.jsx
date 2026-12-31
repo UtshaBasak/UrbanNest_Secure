@@ -42,7 +42,7 @@ const PropertyReviews = () => {
         setLoading(false);
       }
     };
-    if (id) load();
+    if (id) void load();
   }, [id]);
 
   const renderStars = (rating) => {

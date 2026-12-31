@@ -41,8 +41,8 @@ const PropertyDetails = () => {
       setReviews([]);
       setRelatedProperties([]);
       setCurrentImageIndex(0);
-      fetchPropertyDetails(isCancelled);
-      fetchPropertyReviews(isCancelled);
+      void fetchPropertyDetails(isCancelled);
+      void fetchPropertyReviews(isCancelled);
       // Add to recently viewed in localStorage
       try {
         const key = 'recentlyViewedProperties';
@@ -96,7 +96,7 @@ const PropertyDetails = () => {
         if (!cancelled) setIsFavourited(false);
       }
     };
-    initFav();
+    void initFav();
     return () => { cancelled = true; };
   }, [user?.role, userId, id]);
 
@@ -139,7 +139,7 @@ const PropertyDetails = () => {
         if (!cancelled) setCanReview(false);
       }
     };
-    check();
+    void check();
     return () => { cancelled = true; };
   }, [user?.role, userId, id]);
 
@@ -219,7 +219,7 @@ const PropertyDetails = () => {
 
       // Fetch related properties after getting property details
       if (propertyData) {
-        fetchRelatedProperties(propertyData, isCancelled);
+        void fetchRelatedProperties(propertyData, isCancelled);
       }
     } catch (error) {
       if (isCancelled()) return;

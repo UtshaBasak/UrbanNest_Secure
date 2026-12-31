@@ -26,7 +26,7 @@ const UserRatings = () => {
         setLoading(false);
       }
     };
-    if (id) load();
+    if (id) void load();
   }, [id]);
 
   return (

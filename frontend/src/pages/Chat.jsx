@@ -30,7 +30,7 @@ const Chat = () => {
   const lastMessageIdRef = useRef(null);
 
   useEffect(() => {
-    loadConversations();
+    void loadConversations();
   }, []);
 
   const queryConversationId = searchParams.get('conversationId');
@@ -47,7 +47,7 @@ const Chat = () => {
     selectedIdRef.current = selectedConversationId;
     lastMessageIdRef.current = null;
     if (selectedConversationId) {
-      loadMessages(selectedConversationId);
+      void loadMessages(selectedConversationId);
     } else {
       setSelectedConversation(null);
       setMessages([]);
