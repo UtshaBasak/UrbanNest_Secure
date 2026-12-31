@@ -52,7 +52,7 @@ export async function sendOtpEmail(toEmail, otp, purpose) {
     await mailer.send(mailOptions);
     console.log(`[EmailService] Code sent for ${purpose}`);
   } catch (error) {
-    console.error('[EmailService] Failed to send email:', error.message);
+    console.error('[EmailService] Failed to send email:', error.message.replaceAll(/[\r\n]/g, ' '));
     throw new Error('Failed to send verification email. Please try again.');
   }
 }
