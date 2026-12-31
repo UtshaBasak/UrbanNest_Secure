@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { sendOtp, verifyOtp } from '../utils/api';
+import { useBotCheck } from '../utils/useBotCheck';
 import GoogleButton from '../components/GoogleButton';
 import { Eye, EyeOff, Mail, Lock, User, Phone, AlertCircle, CheckCircle, HelpCircle, X, KeyRound, ShieldCheck } from 'lucide-react';
 
@@ -55,6 +56,7 @@ function PasswordPolicyPopup({ open, onClose }) {
 const Register = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const botCheck = useBotCheck();
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({ name: '', email: '', password: '', confirmPassword: '', phone: '', role: 'tenant', profileImage: '' });
   const [showPassword, setShowPassword] = useState(false);
@@ -108,9 +110,10 @@ const Register = () => {
     if (Object.keys(newErrors).length > 0) { setErrors(newErrors); return; }
     setOtpSending(true); setErrors({});
     try {
-      await sendOtp(formData.email, 'signup');
+      await sendOtp(formData.email, 'signup', botCheck.token);
       setStep(2);
     } catch (error) {
+      botCheck.again();
       setErrors({ submit: error.message || 'Failed to send verification code' });
     } finally { setOtpSending(false); }
   };
@@ -135,9 +138,9 @@ const Register = () => {
 
   const handleResendOtp = async () => {
     setOtpSending(true);
-    try { await sendOtp(formData.email, 'signup'); setVerificationToken(null); }
+    try { await sendOtp(formData.email, 'signup', botCheck.token); setVerificationToken(null); }
     catch (error) { setErrors({ submit: error.message }); }
-    finally { setOtpSending(false); }
+    finally { setOtpSending(false); botCheck.again(); }
   };
 
   if (step === 2) {
@@ -168,9 +171,10 @@ const Register = () => {
                 {loading ? 'Creating Account...' : 'Verify & Create Account'}
               </button>
             </form>
+            <div className="mt-6">{botCheck.widget}</div>
             <div className="mt-6 flex items-center justify-between">
               <button onClick={() => setStep(1)} className="text-sm text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300">← Back</button>
-              <button onClick={handleResendOtp} disabled={otpSending} className="text-sm text-cyan-600 hover:text-cyan-700 disabled:opacity-50">{otpSending ? 'Sending...' : 'Resend Code'}</button>
+              <button onClick={handleResendOtp} disabled={otpSending || botCheck.waiting} className="text-sm text-cyan-600 hover:text-cyan-700 disabled:opacity-50">{otpSending ? 'Sending...' : 'Resend Code'}</button>
             </div>
           </div>
         </div>
@@ -287,7 +291,8 @@ const Register = () => {
               )}
               {errors.confirmPassword && <p className="text-red-500 text-xs mt-1">{errors.confirmPassword}</p>}
             </div>
-            <button type="submit" disabled={otpSending} className="w-full inline-flex items-center justify-center rounded-md bg-cyan-600 hover:bg-cyan-700 text-white py-3 font-medium disabled:opacity-50">
+            {botCheck.widget}
+            <button type="submit" disabled={otpSending || botCheck.waiting} className="w-full inline-flex items-center justify-center rounded-md bg-cyan-600 hover:bg-cyan-700 text-white py-3 font-medium disabled:opacity-50">
               {otpSending ? 'Sending Verification...' : 'Continue — Verify Email'}
             </button>
           </form>

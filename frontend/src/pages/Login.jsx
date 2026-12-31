@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useBotCheck } from '../utils/useBotCheck';
 import GoogleButton from '../components/GoogleButton';
 import { readGoogleOutcome, takeReturn } from '../utils/googleReturn';
 import { Eye, EyeOff, Mail, Lock, AlertCircle, Shield, KeyRound } from 'lucide-react';
@@ -8,6 +9,7 @@ import { Eye, EyeOff, Mail, Lock, AlertCircle, Shield, KeyRound } from 'lucide-r
 const Login = () => {
   const { login, complete2FA, startSecondStep, user } = useAuth();
   const navigate = useNavigate();
+  const botCheck = useBotCheck();
   const location = useLocation();
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
@@ -46,11 +48,12 @@ const Login = () => {
     e.preventDefault();
     setLoading(true); setError('');
     try {
-      const result = await login(formData.email, formData.password);
+      const result = await login(formData.email, formData.password, botCheck.token);
       if (result?.requires2FA) { setShow2FA(true); setLoading(false); return; }
       navigate(from, { replace: true });
     } catch (error) {
       setError(error.message || 'Login failed. Please try again.');
+      botCheck.again();
     } finally { setLoading(false); }
   };
 
@@ -141,7 +144,8 @@ const Login = () => {
                 </button>
               </div>
             </div>
-            <button type="submit" disabled={loading} className="w-full btn btn-primary py-3 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
+            {botCheck.widget}
+            <button type="submit" disabled={loading || botCheck.waiting} className="w-full btn btn-primary py-3 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
               {loading ? 'Signing In...' : 'Sign In'}
             </button>
           </form>

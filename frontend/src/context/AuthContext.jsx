@@ -78,8 +78,8 @@ export const AuthProvider = ({ children }) => {
     return () => clearInterval(interval);
   }, [isLoggedIn, setUser]);
 
-  const login = async (email, password) => {
-    const response = await authAPI.login(email, password);
+  const login = async (email, password, turnstileToken) => {
+    const response = await authAPI.login(email, password, turnstileToken);
     if (response.requires2FA) {
       setRequires2FA(true);
       setTempToken(response.tempToken);

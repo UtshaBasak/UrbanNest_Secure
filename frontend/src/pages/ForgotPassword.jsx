@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { forgotPassword, resetPassword } from '../utils/api';
+import { useBotCheck } from '../utils/useBotCheck';
 import { Mail, Lock, AlertCircle, CheckCircle, KeyRound, Eye, EyeOff, ArrowLeft } from 'lucide-react';
 
 function getPasswordStrength(pw) {
@@ -12,6 +13,7 @@ function getPasswordStrength(pw) {
 
 const ForgotPassword = () => {
   const navigate = useNavigate();
+  const botCheck = useBotCheck();
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
@@ -28,11 +30,11 @@ const ForgotPassword = () => {
     if (!email) { setError('Email is required'); return; }
     setLoading(true); setError('');
     try {
-      await forgotPassword(email);
+      await forgotPassword(email, botCheck.token);
       setStep(2);
     } catch (err) {
       setError(err.message);
-    } finally { setLoading(false); }
+    } finally { setLoading(false); botCheck.again(); }
   };
 
   const handleReset = async (e) => {
@@ -93,7 +95,8 @@ const ForgotPassword = () => {
                     placeholder="Enter your email" />
                 </div>
               </div>
-              <button type="submit" disabled={loading} className="w-full inline-flex items-center justify-center rounded-md bg-cyan-600 hover:bg-cyan-700 text-white py-3 font-medium disabled:opacity-50">
+              {botCheck.widget}
+              <button type="submit" disabled={loading || botCheck.waiting} className="w-full inline-flex items-center justify-center rounded-md bg-cyan-600 hover:bg-cyan-700 text-white py-3 font-medium disabled:opacity-50">
                 {loading ? 'Sending...' : 'Send Verification Code'}
               </button>
             </form>
@@ -143,7 +146,8 @@ const ForgotPassword = () => {
               <button type="submit" disabled={loading} className="w-full inline-flex items-center justify-center rounded-md bg-cyan-600 hover:bg-cyan-700 text-white py-3 font-medium disabled:opacity-50">
                 {loading ? 'Resetting...' : 'Reset Password'}
               </button>
-              <button type="button" onClick={handleSendOtp} disabled={loading} className="w-full text-center text-sm text-cyan-600 hover:text-cyan-700">Resend Code</button>
+              {botCheck.widget}
+              <button type="button" onClick={handleSendOtp} disabled={loading || botCheck.waiting} className="w-full text-center text-sm text-cyan-600 hover:text-cyan-700">Resend Code</button>
             </form>
           )}
 

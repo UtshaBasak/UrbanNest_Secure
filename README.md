@@ -68,6 +68,7 @@ UrbanNest Secure is a full-stack MERN application for renting residential proper
 
 - E-mail OTP verification for sign-up, password reset and e-mail changes
 - Optional sign-in with Google, for sites that set it up
+- Optional bot check by Cloudflare Turnstile on the sign-in, sign-up and password forms
 - Optional e-mail two-factor authentication on login
 - In-app notifications, light and dark themes, and a responsive UI
 
@@ -190,6 +191,7 @@ Then edit `.env` in the **repository root**:
 | `EMAIL_PASS` | ✅ | Gmail App Password. Not needed with the three `GMAIL_` values |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` | | Send email through Gmail's web API instead. Needed on Render's free plan, which blocks the mail ports. See [Deployment](docs/DEPLOYMENT.md#email) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Sign-in with Google. Without them the button is not shown. See [Deployment](docs/DEPLOYMENT.md#google-sign-in) |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | | Cloudflare's bot check. Without them the forms have no check. See [Deployment](docs/DEPLOYMENT.md#bot-check) |
 | `PORT` | | API port (default `5000`). `npm run dev` expects `5000`; for another port, also change the proxy in `frontend/vite.config.js` |
 | `NODE_ENV` | | `development` or `production`. **Set `production` on a real server**: otherwise cookies are not `Secure`, HTTPS is not enforced and every website origin is allowed |
 | `CLIENT_URL` | | Frontend origin added to the CORS allow-list |

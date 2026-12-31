@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
 import { authLimiter, apiLimiter } from './middleware/rateLimit.js';
+import { turnstileSiteKey, TURNSTILE_ORIGIN } from './config/turnstile.js';
 import { csrfProtection, csrfTokenHandler } from './middleware/csrf.js';
 
 // Import routes
@@ -29,6 +30,8 @@ import chatRoutes from './routes/chatRoutes.js';
 export function createApp() {
   const app = express();
 
+  const botCheckOrigin = turnstileSiteKey() ? [TURNSTILE_ORIGIN] : [];
+
   // Security middleware
   // The CSP allows only our own scripts and API. Images may be listing URLs or
   // uploaded data URIs; React sets inline style attributes, so styles need
@@ -38,7 +41,9 @@ export function createApp() {
       useDefaults: true,
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        // Cloudflare's widget, only on sites that switched it on
+        scriptSrc: ["'self'", ...botCheckOrigin],
+        frameSrc: botCheckOrigin.length ? botCheckOrigin : ["'none'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         connectSrc: ["'self'"],
