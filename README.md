@@ -62,7 +62,9 @@ UrbanNest Secure is a full-stack MERN application for renting residential proper
 
 - Platform statistics dashboard
 - Manage owners, tenants, properties and reviews
-- Activate, deactivate or remove accounts
+- Switch accounts off and on again, or remove them
+- Send an announcement to all owners, all tenants or both
+- See a log of what administrators did, kept for a year
 
 ### Across the platform
 

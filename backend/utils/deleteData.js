@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import ActivityLog from '../models/ActivityLog.js';
 import Booking from '../models/Booking.js';
 import Conversation from '../models/Conversation.js';
 import LeaveRequest from '../models/LeaveRequest.js';
@@ -63,6 +64,9 @@ async function deleteUserData(userId, session) {
   await removeFavourites([userId], session);
   await RefreshToken.deleteMany({ userId }).session(session);
   await Otp.deleteMany({ userId }).session(session);
+  // The log keeps what was done, but no longer to whom or by whom
+  await ActivityLog.updateMany({ target: userId }, { $unset: { target: 1 } }).session(session);
+  await ActivityLog.updateMany({ actor: userId }, { $unset: { actor: 1 } }).session(session);
   await User.deleteOne({ _id: userId }).session(session);
 }
 

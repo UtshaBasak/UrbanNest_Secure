@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import Booking from '../models/Booking.js';
 import Property from '../models/Property.js';
 import UserRating from '../models/UserRating.js';
+import { logAdminAction } from '../utils/activity.js';
 import { isValidId, parsePagination } from '../utils/validation.js';
 
 // Helper: verify rater is allowed to rate ratee under context.
@@ -148,6 +149,7 @@ export const deleteRating = async (req, res) => {
     }
 
     await UserRating.findByIdAndDelete(req.params.id);
+    await logAdminAction(req, 'review_deleted');
 
     res.json({ message: 'Rating deleted successfully', data: { id: req.params.id } });
 

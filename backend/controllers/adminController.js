@@ -2,6 +2,7 @@ import User from '../models/User.js';
 import Property from '../models/Property.js';
 import UserRating from '../models/UserRating.js';
 import mongoose from 'mongoose';
+import { logAdminAction } from '../utils/activity.js';
 import { deleteUserCompletely, deletePropertyCompletely } from '../utils/deleteData.js';
 import { parsePagination, asString } from '../utils/validation.js';
 import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
@@ -34,7 +35,8 @@ export const getOwners = async (req, res) => {
   try {
     const { page: pageNum, limit: limitNum, skip } = parsePagination(req.query, { defaultLimit: 20 });
     const search = asString(req.query.search).trim();
-    const query = { role: 'owner', isActive: true };
+    // Switched-off accounts are included, so they can be switched on again
+    const query = { role: 'owner' };
 
     // Name, email and phone are encrypted, so a search runs after decryption
     const { paged, total } = await decryptedPage(
@@ -87,7 +89,7 @@ export const getTenants = async (req, res) => {
   try {
     const { page: pageNum, limit: limitNum, skip } = parsePagination(req.query, { defaultLimit: 20 });
     const search = asString(req.query.search).trim();
-    const query = { role: 'tenant', isActive: true };
+    const query = { role: 'tenant' };
 
     // Name, email and phone are encrypted, so a search runs after decryption
     const { paged, total } = await decryptedPage(
@@ -177,6 +179,7 @@ export const deleteUserById = async (req, res) => {
     }
 
     await deleteUserCompletely(user._id);
+    await logAdminAction(req, 'user_deleted');
     res.json({ message: 'User and related data deleted successfully' });
   } catch (error) {
     console.error('Delete user error:', error);
@@ -193,6 +196,7 @@ export const deletePropertyById = async (req, res) => {
     if (!property) return res.status(404).json({ message: 'Property not found' });
 
     await deletePropertyCompletely(property._id);
+    await logAdminAction(req, 'listing_deleted');
     res.json({ message: 'Property and related data deleted successfully' });
   } catch (error) {
     console.error('Delete property error:', error);
@@ -400,6 +404,7 @@ export const deleteReviewById = async (req, res) => {
     if (!deletedReview) {
       return res.status(404).json({ message: 'Review not found' });
     }
+    await logAdminAction(req, 'review_deleted');
 
     res.json({
       message: 'Review deleted successfully',

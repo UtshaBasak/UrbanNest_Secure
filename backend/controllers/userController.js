@@ -5,6 +5,7 @@ import Review from '../models/Review.js';
 import UserRating from '../models/UserRating.js';
 import RefreshToken from '../models/RefreshToken.js';
 import { validationResult } from 'express-validator';
+import { logAdminAction } from '../utils/activity.js';
 import { deleteUserCompletely } from '../utils/deleteData.js';
 import { setAuthCookies } from './authController.js';
 import { validatePasswordPolicy } from '../utils/passwordPolicy.js';
@@ -310,10 +311,15 @@ export const updateUserStatus = async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) return res.status(400).json({ message: 'Validation failed', errors: errors.array() });
     const isActive = req.body.isActive === true || req.body.isActive === 'true';
-    const user = await User.findByIdAndUpdate(req.params.id, { isActive }, { returnDocument: 'after' }).select('-password');
-    // A deactivated user loses every session immediately
-    if (user && !isActive) await RefreshToken.deleteMany({ userId: user._id });
+    const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
+    // Otherwise a mistake could leave the site without an administrator
+    if (user.role === 'admin') return res.status(403).json({ message: 'Administrator accounts cannot be switched off' });
+    user.isActive = isActive;
+    await user.save();
+    // A deactivated user loses every session immediately
+    if (!isActive) await RefreshToken.deleteMany({ userId: user._id });
+    await logAdminAction(req, isActive ? 'user_on' : 'user_off', { target: user._id });
     res.json({ message: `User ${isActive ? 'activated' : 'deactivated'} successfully`, data: { user } });
   } catch (error) {
     console.error('Update user status error:', error);
@@ -329,6 +335,7 @@ export const deleteUser = async (req, res) => {
     const target = await User.findById(req.params.id).select('_id');
     if (!target) return res.status(404).json({ message: 'User not found' });
     await deleteUserCompletely(target._id);
+    await logAdminAction(req, 'user_deleted');
     res.json({ message: 'User and related data deleted successfully' });
   } catch (error) {
     console.error('Delete user error:', error);
