@@ -111,6 +111,24 @@ export const register = async (userData) => {
   return handleResponse(response);
 };
 
+export const getSignInOptions = async () => {
+  const response = await fetch(`${API_BASE_URL}/auth/options`, { credentials: 'include' });
+  return handleResponse(response);
+};
+
+export const getGoogleJoin = async () => {
+  const response = await fetch(`${API_BASE_URL}/auth/google/new`, { credentials: 'include' });
+  return handleResponse(response);
+};
+
+export const joinWithGoogle = async (data) => {
+  const response = await fetch(`${API_BASE_URL}/auth/google/new`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+    body: JSON.stringify(data),
+  });
+  return handleResponse(response);
+};
+
 export const logout = async () => {
   const response = await fetch(`${API_BASE_URL}/auth/logout`, { method: 'POST', credentials: 'include' });
   return handleResponse(response);

@@ -89,6 +89,12 @@ export const AuthProvider = ({ children }) => {
     return response.data;
   };
 
+  // After Google has shown who this is, an account may still want its code
+  const startSecondStep = useCallback((token) => {
+    setRequires2FA(true);
+    setTempToken(token);
+  }, []);
+
   const complete2FA = async (otp) => {
     const response = await authAPI.verify2FA(tempToken, otp);
     applyAuthResponse(response);
@@ -137,6 +143,7 @@ export const AuthProvider = ({ children }) => {
     checkAuthStatus,
     requires2FA,
     complete2FA,
+    startSecondStep,
     passwordExpired,
     clearPasswordExpired,
   };

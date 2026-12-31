@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import GoogleButton from '../components/GoogleButton';
+import { readGoogleOutcome, takeReturn } from '../utils/googleReturn';
 import { Eye, EyeOff, Mail, Lock, AlertCircle, Shield, KeyRound } from 'lucide-react';
 
 const Login = () => {
-  const { login, complete2FA } = useAuth();
+  const { login, complete2FA, startSecondStep, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [formData, setFormData] = useState({ email: '', password: '' });
@@ -17,6 +19,22 @@ const Login = () => {
   const from = fromLocation?.pathname && fromLocation.pathname !== '/login'
     ? `${fromLocation.pathname}${fromLocation.search || ''}`
     : '/dashboard';
+
+  // Back from Google: the outcome is after the # and is removed from the address
+  const [googleOutcome] = useState(() => readGoogleOutcome(location.hash));
+  useEffect(() => {
+    if (!googleOutcome) return;
+    window.history.replaceState(window.history.state, '', location.pathname);
+    if (googleOutcome.error) setError(googleOutcome.error);
+    if (googleOutcome.tempToken) {
+      startSecondStep(googleOutcome.tempToken);
+      setShow2FA(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [googleOutcome]);
+  useEffect(() => {
+    if (googleOutcome?.done && user) navigate(takeReturn(), { replace: true });
+  }, [googleOutcome, user, navigate]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -41,7 +59,7 @@ const Login = () => {
     setLoading(true); setError('');
     try {
       await complete2FA(otpCode);
-      navigate(from, { replace: true });
+      navigate(googleOutcome ? takeReturn() : from, { replace: true });
     } catch (error) {
       setError(error.message || 'Verification failed.');
     } finally { setLoading(false); }
@@ -97,6 +115,7 @@ const Login = () => {
               <AlertCircle className="w-5 h-5 text-red-600 shrink-0" /><span className="text-red-700 dark:text-red-300 text-sm">{error}</span>
             </div>
           )}
+          <GoogleButton from={from} />
           <form onSubmit={handleSubmit} className="space-y-6" autoComplete="off" noValidate>
             <div>
               <label htmlFor="login-email" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Email Address</label>

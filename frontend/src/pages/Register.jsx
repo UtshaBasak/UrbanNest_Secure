@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { sendOtp, verifyOtp } from '../utils/api';
+import GoogleButton from '../components/GoogleButton';
 import { Eye, EyeOff, Mail, Lock, User, Phone, AlertCircle, CheckCircle, HelpCircle, X, KeyRound, ShieldCheck } from 'lucide-react';
 
 function getPasswordStrength(pw) {
@@ -188,6 +189,7 @@ const Register = () => {
               <AlertCircle className="w-5 h-5 text-red-600 shrink-0" /><span className="text-red-700 dark:text-red-300 text-sm">{errors.submit}</span>
             </div>
           )}
+          <GoogleButton />
           <form onSubmit={handleFormSubmit} className="space-y-5" autoComplete="off" noValidate>
             <div>
               <label htmlFor="register-name" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Full Name</label>

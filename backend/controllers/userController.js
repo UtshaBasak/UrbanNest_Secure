@@ -125,6 +125,7 @@ export const changePassword = async (req, res) => {
     const valid = await user.comparePassword(currentPassword);
     if (!valid) return res.status(401).json({ message: 'Current password is incorrect' });
     user.password = newPassword;
+    user.passwordSet = true;
     await user.save();
     // End every other session, then issue fresh tokens for this one
     await RefreshToken.deleteMany({ userId: user._id });

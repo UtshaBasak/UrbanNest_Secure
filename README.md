@@ -67,6 +67,7 @@ UrbanNest Secure is a full-stack MERN application for renting residential proper
 ### Across the platform
 
 - E-mail OTP verification for sign-up, password reset and e-mail changes
+- Optional sign-in with Google, for sites that set it up
 - Optional e-mail two-factor authentication on login
 - In-app notifications, light and dark themes, and a responsive UI
 
@@ -94,6 +95,7 @@ All primitives live in [`backend/crypto/`](backend/crypto) and are implemented b
 3. **Password storage.** Passwords are salted with a random 16-byte salt and hashed with SHA-512.
 4. **Session management.** Access tokens (15 min) and refresh tokens (24 h) are issued as `HttpOnly`, `SameSite` cookies (`Secure` in production). An access token carries `iat`, `exp` and a random `jti`, and is authenticated with a CBC-MAC whose key is derived from the server's RSA private key, so only the server can mint one. A refresh token is a random string that the server looks up in its database, where its expiry is stored; it works once and is replaced on every refresh. Sessions are bound to the client IP (enforced in production), end on logout, and stop working when the password changes.
 5. **Account protection.** Accounts lock for 30 minutes after 5 failed logins, and every refused login gets the same answer, so the login page does not reveal which emails have an account. OTPs expire after 10 minutes, are stored only as a SHA-512 hash together with their purpose and account (without a random salt), are destroyed after 5 wrong guesses, and email-change codes are bound to the requesting account. Passwords expire after 90 days: the account can then only read data until the password is changed. Auth and password-check endpoints are rate-limited.
+   Someone who joins with Google has no password until they choose one through "Forgot password". Google sign-in uses a signed, short-lived `state` cookie, and the server fetches the profile from Google itself. Only an RSA fingerprint of the Google id is stored.
 6. **Request hardening.** Helmet security headers with a strict Content Security Policy, double-submit CSRF tokens on every state-changing request, a CORS allow-list, request validation with `express-validator`, user input wrapped in `$eq` so it can never become a MongoDB query operator, and HTTPS redirection in production.
 7. **Key separation.** Separate key pairs are used for user data, OTPs and sessions.
 8. **Privacy by default.** Public listings and profiles never include email addresses, phone numbers or who is renting a property. Signed-in users see an owner's contact details; a tenant's details are shown only to owners they have sent a booking request to. The owner sees them in the request itself, so also while it is still pending.
@@ -187,6 +189,7 @@ Then edit `.env` in the **repository root**:
 | `EMAIL_USER` | ✅ | Gmail address that sends OTP e-mails |
 | `EMAIL_PASS` | ✅ | Gmail App Password. Not needed with the three `GMAIL_` values |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` | | Send email through Gmail's web API instead. Needed on Render's free plan, which blocks the mail ports. See [Deployment](docs/DEPLOYMENT.md#email) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Sign-in with Google. Without them the button is not shown. See [Deployment](docs/DEPLOYMENT.md#google-sign-in) |
 | `PORT` | | API port (default `5000`). `npm run dev` expects `5000`; for another port, also change the proxy in `frontend/vite.config.js` |
 | `NODE_ENV` | | `development` or `production`. **Set `production` on a real server**: otherwise cookies are not `Secure`, HTTPS is not enforced and every website origin is allowed |
 | `CLIENT_URL` | | Frontend origin added to the CORS allow-list |

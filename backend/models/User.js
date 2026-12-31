@@ -46,6 +46,10 @@ const userSchema = new mongoose.Schema({
     select: false
   },
   passwordSalt: { type: String, default: '', select: false },
+  // False while nobody knows the password (joined with Google)
+  passwordSet: { type: Boolean, default: true },
+  // RSA fingerprint of the id at Google. Missing without Google sign-in.
+  googleFingerprint: { type: String },
 
   // ── Profile & role ────────────────────────────────────────────────────────
   role: {
@@ -184,7 +188,7 @@ userSchema.methods.resetLoginAttempts = async function () {
 };
 
 userSchema.methods.isPasswordExpired = function () {
-  if (!this.passwordChangedAt) return false;
+  if (!this.passwordChangedAt || this.passwordSet === false) return false;
   return (Date.now() - this.passwordChangedAt.getTime()) > 90 * 24 * 60 * 60 * 1000;
 };
 
@@ -212,6 +216,7 @@ userSchema.methods.getDecryptedData = function ({ contact = true } = {}) {
   delete obj.nameEncrypted;
   delete obj.emailEncrypted;
   delete obj.emailFingerprint;
+  delete obj.googleFingerprint;
   delete obj.phoneEncrypted;
   delete obj.lockUntil;
   delete obj.failedLoginAttempts;
@@ -226,6 +231,10 @@ userSchema.methods.toJSON = function () {
   return this.getDecryptedData();
 };
 
+userSchema.index(
+  { googleFingerprint: 1 },
+  { unique: true, partialFilterExpression: { googleFingerprint: { $type: 'string' } } }
+);
 userSchema.index({ role: 1, isActive: 1, createdAt: -1, _id: -1 });
 
 export default mongoose.model('User', userSchema);

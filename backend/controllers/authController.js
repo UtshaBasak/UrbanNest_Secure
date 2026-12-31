@@ -57,9 +57,24 @@ const clearAuthCookies = (res) => {
   res.clearCookie('token', opts);
 };
 
+/**
+ * After the password or Google has shown who this is: sign the user in, or, with
+ * two-factor login, email a code and return the token for the second step.
+ */
+export async function finishFirstStep(req, res, user) {
+  if (user.twoFactorEnabled) {
+    await sendOtpCode({
+      email: user.getDecryptedData().email, emailFingerprint: user.emailFingerprint, purpose: '2fa-login', userId: user._id
+    });
+    return generateSessionToken({ userId: String(user._id), purpose: '2fa-pending' }, 'session', 10 * 60);
+  }
+  await setAuthCookies(res, user._id, req.ip || '', req.headers['user-agent'] || '');
+  return null;
+}
+
 // ─── User data helper ────────────────────────────────────────────────────────
 
-function safeUserResponse(user) {
+export function safeUserResponse(user) {
   const obj = typeof user.getDecryptedData === 'function' ? user.getDecryptedData() : user.toJSON();
   return {
     id: obj._id,
@@ -70,6 +85,8 @@ function safeUserResponse(user) {
     profileImage: obj.profileImage,
     isEmailVerified: obj.isEmailVerified || false,
     twoFactorEnabled: obj.twoFactorEnabled || false,
+    // False for somebody who joined with Google and never chose a password
+    passwordSet: obj.passwordSet !== false,
     passwordExpired: typeof user.isPasswordExpired === 'function' ? user.isPasswordExpired() : false,
   };
 }
@@ -230,23 +247,10 @@ export const login = async (req, res) => {
       await user.save();
     }
 
-    // Two-factor authentication check
-    if (user.twoFactorEnabled) {
-      // Send OTP and return requires2FA
-      await sendOtpCode({ email, emailFingerprint: fp, purpose: '2fa-login', userId: user._id });
+    const tempToken = await finishFirstStep(req, res, user);
+    if (tempToken) return res.json({ message: 'Two-factor authentication required', requires2FA: true, tempToken });
 
-      const tempToken = generateSessionToken({ userId: String(user._id), purpose: '2fa-pending' }, 'session', 10 * 60);
-      return res.json({ message: 'Two-factor authentication required', requires2FA: true, tempToken });
-    }
-
-    // Password expiry check
-    const passwordExpired = user.isPasswordExpired();
-
-    const ip = req.ip || '';
-    const userAgent = req.headers['user-agent'] || '';
-    await setAuthCookies(res, user._id, ip, userAgent);
-
-    res.json({ message: 'Login successful', data: { user: safeUserResponse(user) }, passwordExpired });
+    res.json({ message: 'Login successful', data: { user: safeUserResponse(user) }, passwordExpired: user.isPasswordExpired() });
   } catch (error) {
     console.error('Login error:', error);
     res.status(500).json({ message: 'Server error during login' });
@@ -372,6 +376,7 @@ export const resetPassword = async (req, res) => {
     if (!user) return res.status(400).json({ message: 'Invalid or expired verification code' });
 
     user.password = newPassword;
+    user.passwordSet = true;
     user.failedLoginAttempts = 0;
     user.lockUntil = null;
     await user.save();

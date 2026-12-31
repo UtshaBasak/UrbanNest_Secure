@@ -42,3 +42,18 @@ enough.
    authorization code for tokens**. Note the refresh token.
 6. Set `EMAIL_USER` to the Gmail address, and `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` and
    `GMAIL_REFRESH_TOKEN` to the three values.
+
+## Google sign-in
+
+1. In the [Google Cloud console](https://console.cloud.google.com), use the project from the email
+   section or create one. People see the name of its consent screen when they sign in.
+2. Under **Google Auth Platform**, set up the consent screen for **External** users if it is not there
+   yet. The name and the address need no extra scopes. Then choose **Publish app** under **Audience**.
+3. Under **Clients**, create a client of the type **Web application** with these redirect addresses:
+   - `http://localhost:5173/api/auth/google/callback` for your own computer
+   - `https://<name>.onrender.com/api/auth/google/callback` for the live site, with the same address as
+     `CLIENT_URL`
+4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to the two values.
+
+If Google shows `redirect_uri_mismatch`, compare the address with the list. It must match to the last
+character.

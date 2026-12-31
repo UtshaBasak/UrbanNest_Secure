@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getAllPropertiesByOwner, deleteCurrentUser, apiChangeEmail, apiConfirmEmailChange, apiToggle2FA } from '../utils/api';
 import { Save, Building2, Edit, Eye, Mail, Shield, Lock, AlertCircle, CheckCircle, KeyRound, X } from 'lucide-react';
@@ -230,6 +230,13 @@ const ProfileSettings = () => {
             </button>
           </div>
         </div>
+
+        {user.passwordSet === false && (
+          <p className="mb-6 rounded-lg border border-cyan-200 dark:border-cyan-800 bg-cyan-50 dark:bg-cyan-900/20 p-4 text-sm text-neutral-700 dark:text-neutral-300">
+            You joined with Google, so you have no password yet. Changing your email, two-factor login and deleting your account ask for one.{' '}
+            <Link to="/forgot-password" className="font-medium text-cyan-700 dark:text-cyan-400">Choose a password</Link>
+          </p>
+        )}
 
         {/* Owner Properties */}
         {isOwner && (
