@@ -8,7 +8,7 @@ import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
 export const createNotification = async ({ user, title, message, link = '', meta = {} }) => {
   const notif = new Notification({ user, title, message, link, meta });
   await notif.save();
-  sendUpdateEmail(user, title, link || undefined); // nobody waits for the email
+  void sendUpdateEmail(user, title, link || undefined); // nobody waits for the email
   return notif;
 };
 

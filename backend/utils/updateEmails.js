@@ -52,6 +52,6 @@ export async function sendUpdateEmail(userId, subject, path = '/notifications') 
 </div>`
     });
   } catch (error) {
-    console.error('Could not send an update email:', error.message);
+    console.error('Could not send an update email:', error.message.replaceAll(/[\r\n]/g, ' '));
   }
 }

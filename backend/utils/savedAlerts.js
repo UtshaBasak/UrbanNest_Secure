@@ -12,7 +12,7 @@ const asPrice = (value) => Number(value).toLocaleString('en-US');
  */
 async function tellSavers(propertyId, kind, title, describe) {
   try {
-    const property = await Property.findOne({ _id: propertyId, isActive: true }).select('-images');
+    const property = await Property.findOne({ _id: { $eq: String(propertyId) }, isActive: true }).select('-images');
     if (!property) return;
     const savers = await User.find({
       role: 'tenant', isActive: true, favourites: { $elemMatch: { itemType: 'property', itemId: property._id } }
@@ -28,7 +28,7 @@ async function tellSavers(propertyId, kind, title, describe) {
     const link = `/properties/${property._id}`;
     const name = property.getDecryptedData().title || 'A home';
     await Notification.sendToAll(people, { title, message: describe(name), link, meta: { kind, propertyId: property._id } });
-    for (const person of people) sendUpdateEmail(person, title, link);
+    for (const person of people) void sendUpdateEmail(person, title, link);
   } catch (error) {
     console.error('Could not tell people about a saved listing:', error.message);
   }
