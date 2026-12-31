@@ -87,6 +87,7 @@ export function safeUserResponse(user) {
     twoFactorEnabled: obj.twoFactorEnabled || false,
     // False for somebody who joined with Google and never chose a password
     passwordSet: obj.passwordSet !== false,
+    emailUpdates: obj.emailUpdates !== false,
     passwordExpired: typeof user.isPasswordExpired === 'function' ? user.isPasswordExpired() : false,
   };
 }

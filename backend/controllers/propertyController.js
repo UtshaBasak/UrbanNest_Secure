@@ -74,6 +74,7 @@ import Booking from '../models/Booking.js';
 import Review from '../models/Review.js';
 import { randomString } from '../crypto/random.js';
 import { parsePagination, asString } from '../utils/validation.js';
+import { announceLowerPrice, announceFree } from '../utils/savedAlerts.js';
 import { logAdminAction } from '../utils/activity.js';
 import { deletePropertyCompletely } from '../utils/deleteData.js';
 import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
@@ -498,6 +499,7 @@ export const updateProperty = async (req, res) => {
     // For encrypted updates, we need to set fields on the document and save
     // (not use findByIdAndUpdate, which bypasses pre-save hooks)
     const changes = pickEditable(req.body);
+    const before = { price: property.getDecryptedData().price, status: property.availabilityStatus };
     // The form always sends the status, so only a different one is a choice
     if (changes.availabilityStatus !== undefined && changes.availabilityStatus !== property.availabilityStatus) {
       property.bookedBySystem = false;
@@ -509,6 +511,8 @@ export const updateProperty = async (req, res) => {
 
     await property.save();
     invalidatePropertyCache();
+    if (before.price > Number(changes.price)) await announceLowerPrice(property._id, before.price, changes.price);
+    if (before.status !== 'Available' && property.availabilityStatus === 'Available') await announceFree(property._id);
 
     const updatedProperty = await Property.findById(req.params.id)
       .populate('owner', OWNER_FIELDS);

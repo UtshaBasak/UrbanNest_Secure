@@ -56,6 +56,14 @@ const ProfileSettings = () => {
     reader.readAsDataURL(file);
   };
 
+  const handleToggleEmails = async () => {
+    try {
+      await updateAuthProfile({ emailUpdates: user.emailUpdates === false });
+    } catch (e) {
+      alert('Failed to change the email setting');
+    }
+  };
+
   const onSave = async (e) => {
     e.preventDefault();
     try {
@@ -207,6 +215,21 @@ const ProfileSettings = () => {
             </div>
             <button onClick={() => setEmailModal('password')} className="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg text-sm">Change Email</button>
           </div>
+        </div>
+
+        {/* ─── Emails ─────────────────────────────────────────────────────────────── */}
+        <div className="bg-white dark:bg-neutral-800 rounded-lg shadow-md p-6 mb-6 flex items-center justify-between gap-4">
+          <div>
+            <h3 className="font-semibold text-neutral-900 dark:text-white">Email updates</h3>
+            <p className="text-sm text-neutral-500 dark:text-neutral-400">An email when something happens with a booking, a leave request or a home you saved</p>
+          </div>
+          <button type="button" onClick={handleToggleEmails}
+            role="switch"
+            aria-checked={user.emailUpdates !== false}
+            aria-label="Email updates"
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${user.emailUpdates !== false ? 'bg-green-500' : 'bg-neutral-300 dark:bg-neutral-600'}`}>
+            <span className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform shadow-sm ${user.emailUpdates !== false ? 'translate-x-6' : 'translate-x-1'}`} />
+          </button>
         </div>
 
         {/* ─── Two-Step Verification ─────────────────────────────────────────────── */}
