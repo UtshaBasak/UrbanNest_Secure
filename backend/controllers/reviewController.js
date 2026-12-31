@@ -3,6 +3,7 @@ import Review from '../models/Review.js';
 import Property, { PROPERTY_SUMMARY } from '../models/Property.js';
 import Booking from '../models/Booking.js';
 import mongoose from 'mongoose';
+import { logAdminAction } from '../utils/activity.js';
 import { isValidId, parsePagination, isDuplicateError } from '../utils/validation.js';
 
 // A tenant can review once their stay has started (approved or completed)
@@ -290,6 +291,7 @@ export const deleteReview = async (req, res) => {
     }
 
     await Review.findByIdAndDelete(req.params.id);
+    await logAdminAction(req, 'review_deleted');
 
     res.json({ message: 'Review deleted successfully' });
 

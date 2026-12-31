@@ -9,6 +9,7 @@ import {
   getAllReviews,
   deleteReviewById
 } from '../controllers/adminController.js';
+import { sendAnnouncement, getActivity } from '../controllers/announcementController.js';
 import { authenticateToken, authorize } from '../middleware/auth.js';
 import { withCurrentAvailability } from '../utils/bookings.js';
 import { validateIds } from '../utils/validation.js';
@@ -33,6 +34,10 @@ router.delete('/properties/:id', validateIds('id'), deletePropertyById);
 
 // User management
 router.delete('/users/:id', validateIds('id'), deleteUserById);
+
+// Announcements, and the log of what administrators did
+router.post('/announcements', sendAnnouncement);
+router.get('/activity', getActivity);
 
 // Review management
 router.get('/reviews', getAllReviews);

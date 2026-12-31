@@ -30,6 +30,16 @@ NotificationSchema.pre('save', function () {
   }
 });
 
+/**
+ * The same notification for many people. insertMany() skips the save hook above,
+ * so the text is encrypted here, and only once.
+ */
+NotificationSchema.statics.sendToAll = function (users, { title, message, link = '' }) {
+  const key = getPublicKey('user-data');
+  const texts = { titleEncrypted: encrypt(title, key), messageEncrypted: encrypt(message, key) };
+  return this.insertMany(users.map((user) => ({ user, link, ...texts })));
+};
+
 /** Decrypts the texts, so every JSON response is readable. */
 NotificationSchema.methods.toJSON = function () {
   const obj = this.toObject();

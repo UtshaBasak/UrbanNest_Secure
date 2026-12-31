@@ -469,6 +469,19 @@ export const getAdminStats = async () => {
   return handleResponse(response);
 };
 
+export const sendAnnouncement = async (data) => {
+  const response = await fetch(`${API_BASE_URL}/admin/announcements`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+    body: JSON.stringify(data),
+  });
+  return handleResponse(response);
+};
+
+export const getAdminActivity = async (params = {}) => {
+  const response = await fetch(`${API_BASE_URL}/admin/activity?${new URLSearchParams(params)}`, { credentials: 'include' });
+  return handleResponse(response);
+};
+
 export const getOwners = async (params = {}) => {
   const sp = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') sp.append(k, v); });

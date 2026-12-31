@@ -12,7 +12,11 @@ import {
   Home,
   UserCheck,
   UserX,
-  BarChart3
+  BarChart3,
+  Megaphone,
+  History,
+  Power,
+  PowerOff
 } from 'lucide-react';
 import { 
   getAdminStats,
@@ -22,9 +26,12 @@ import {
   deleteUserById,
   deletePropertyById,
   getAdminReviews,
-  deleteReviewById
+  deleteReviewById,
+  updateUserStatus
 } from '../utils/api';
 import Avatar from '../components/Avatar';
+import AnnouncementForm from '../components/admin/AnnouncementForm';
+import ActivityList from '../components/admin/ActivityList';
 
 // SearchBar component defined outside to prevent re-creation on each render
 const SearchBar = ({ placeholder, value, onChange, onSearch }) => (
@@ -164,6 +171,17 @@ const AdminDashboard = () => {
     }
   };
 
+  const handleSwitchUser = async (person) => {
+    const isActive = person.isActive === false;
+    if (!isActive && !window.confirm(`Switch off the account of ${person.name}? They are signed out and cannot sign in until you switch it on again. Nothing is deleted.`)) return;
+    try {
+      await updateUserStatus(person._id, isActive);
+      setRefreshKey(prev => prev + 1);
+    } catch (error) {
+      alert('Could not change the account: ' + (error.message || 'Unknown error'));
+    }
+  };
+
   const handleDeleteProperty = async (propertyId) => {
     if (window.confirm('Are you sure you want to delete this property? This action cannot be undone and will delete all related bookings and reviews.')) {
       try {
@@ -243,18 +261,20 @@ const AdminDashboard = () => {
 
         {/* Navigation Tabs */}
         <div className="mb-8">
-          <nav className="flex space-x-8">
+          <nav className="flex space-x-8 overflow-x-auto">
             {[
               { id: 'overview', label: 'Overview', icon: BarChart3 },
               { id: 'owners', label: 'Owner Information', icon: UserCheck },
               { id: 'tenants', label: 'Tenant Information', icon: UserX },
               { id: 'properties', label: 'Property Information', icon: Building2 },
-              { id: 'reviews', label: 'Reviews', icon: Star }
+              { id: 'reviews', label: 'Reviews', icon: Star },
+              { id: 'announce', label: 'Announcements', icon: Megaphone },
+              { id: 'activity', label: 'Activity Log', icon: History }
             ].map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 onClick={() => setActiveTab(id)}
-                className={`flex items-center px-3 py-2 border-b-2 font-medium text-sm ${
+                className={`flex items-center px-3 py-2 border-b-2 font-medium text-sm whitespace-nowrap ${
                   activeTab === id
                     ? 'border-blue-500 text-blue-600 dark:text-blue-400'
                     : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
@@ -278,6 +298,9 @@ const AdminDashboard = () => {
             <StatCard title="Total Reviews" value={stats.totalReviews || 0} icon={Star} color="yellow" />
           </div>
         )}
+
+        {activeTab === 'announce' && <AnnouncementForm />}
+        {activeTab === 'activity' && <ActivityList />}
 
         {/* Owners Tab */}
         {activeTab === 'owners' && (
@@ -313,7 +336,10 @@ const AdminDashboard = () => {
                               <Avatar user={owner} colorClass="bg-blue-500" />
                             </div>
                             <div className="ml-4">
-                              <div className="text-sm font-medium text-gray-900 dark:text-white">{owner.name}</div>
+                              <div className="text-sm font-medium text-gray-900 dark:text-white">
+                                {owner.name}
+                                {owner.isActive === false && <span className="ml-2 px-2 py-0.5 text-xs rounded-full bg-gray-200 text-gray-700 dark:bg-gray-600 dark:text-gray-100">Switched off</span>}
+                              </div>
                               <div className="text-sm text-gray-500 dark:text-gray-400">ID: {owner._id}</div>
                             </div>
                           </div>
@@ -343,6 +369,14 @@ const AdminDashboard = () => {
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                          <button
+                            onClick={() => handleSwitchUser(owner)}
+                            aria-label={`${owner.isActive === false ? 'Switch on' : 'Switch off'} the account of ${owner.name || 'this owner'}`}
+                            title={owner.isActive === false ? 'Switch the account on' : 'Switch the account off'}
+                            className="mr-4 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                          >
+                            {owner.isActive === false ? <Power className="h-4 w-4" /> : <PowerOff className="h-4 w-4" />}
+                          </button>
                           <button
                             onClick={() => handleDeleteUser(owner._id, 'owner')}
                             aria-label={`Delete owner ${owner.name || ''}`.trim()}
@@ -394,7 +428,10 @@ const AdminDashboard = () => {
                               <Avatar user={tenant} colorClass="bg-violet-500" />
                             </div>
                             <div className="ml-4">
-                              <div className="text-sm font-medium text-gray-900 dark:text-white">{tenant.name}</div>
+                              <div className="text-sm font-medium text-gray-900 dark:text-white">
+                                {tenant.name}
+                                {tenant.isActive === false && <span className="ml-2 px-2 py-0.5 text-xs rounded-full bg-gray-200 text-gray-700 dark:bg-gray-600 dark:text-gray-100">Switched off</span>}
+                              </div>
                               <div className="text-sm text-gray-500 dark:text-gray-400">ID: {tenant._id}</div>
                             </div>
                           </div>
@@ -421,6 +458,14 @@ const AdminDashboard = () => {
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                          <button
+                            onClick={() => handleSwitchUser(tenant)}
+                            aria-label={`${tenant.isActive === false ? 'Switch on' : 'Switch off'} the account of ${tenant.name || 'this tenant'}`}
+                            title={tenant.isActive === false ? 'Switch the account on' : 'Switch the account off'}
+                            className="mr-4 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                          >
+                            {tenant.isActive === false ? <Power className="h-4 w-4" /> : <PowerOff className="h-4 w-4" />}
+                          </button>
                           <button
                             onClick={() => handleDeleteUser(tenant._id, 'tenant')}
                             aria-label={`Delete tenant ${tenant.name || ''}`.trim()}

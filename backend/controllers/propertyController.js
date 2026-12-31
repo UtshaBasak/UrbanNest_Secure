@@ -74,6 +74,7 @@ import Booking from '../models/Booking.js';
 import Review from '../models/Review.js';
 import { randomString } from '../crypto/random.js';
 import { parsePagination, asString } from '../utils/validation.js';
+import { logAdminAction } from '../utils/activity.js';
 import { deletePropertyCompletely } from '../utils/deleteData.js';
 import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
 import { getCachedList, invalidatePropertyCache } from '../utils/propertyCache.js';
@@ -545,6 +546,7 @@ export const deleteProperty = async (req, res) => {
     }
 
     await deletePropertyCompletely(property._id);
+    if (!property.owner.equals(req.user._id)) await logAdminAction(req, 'listing_deleted');
 
     res.json({ message: 'Property and all related data deleted successfully' });
 
