@@ -35,7 +35,7 @@ const OwnerProperties = () => {
         if (!cancelled) setLoading(false);
       }
     };
-    if (id) load();
+    if (id) void load();
     return () => { cancelled = true; };
   }, [id]);
 

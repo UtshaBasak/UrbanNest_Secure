@@ -36,7 +36,7 @@ const Notifications = () => {
   };
 
   useEffect(() => {
-    load();
+    void load();
     timerRef.current = setInterval(() => load({ silent: true }), POLL_MS);
     return () => timerRef.current && clearInterval(timerRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -155,7 +155,7 @@ const Notifications = () => {
     } catch (e) {
       alert('Bulk delete failed');
       // Reload from server to ensure consistency
-      load({ silent: true });
+      void load({ silent: true });
     } finally {
       setBulkLoading(false);
     }
@@ -174,7 +174,6 @@ const Notifications = () => {
               aria-label="Refresh notifications"
               className="p-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
               title="Refresh"
-              aria-label="Refresh"
             >
               <RefreshCw className="h-4 w-4" />
             </button>

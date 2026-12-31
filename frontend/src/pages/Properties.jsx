@@ -47,7 +47,7 @@ const Properties = () => {
   const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
-    fetchProperties();
+    void fetchProperties();
   }, [filters]);
 
   const fetchProperties = async () => {

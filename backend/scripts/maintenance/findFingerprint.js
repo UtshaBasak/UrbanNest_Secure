@@ -33,8 +33,8 @@ async function run() {
     for (const d of docsByEmail) {
       console.log('ByEmail -> Document _id:', d._id, 'isActive:', d.isActive, 'emailFingerprint:', d.emailFingerprint, 'email:', d.email);
     }
-    const countEmailField = await coll.countDocuments({ email: { $exists: true, $ne: null, $ne: '' } });
-    const countEmailFingerprintField = await coll.countDocuments({ emailFingerprint: { $exists: true, $ne: null, $ne: '' } });
+    const countEmailField = await coll.countDocuments({ email: { $nin: [null, ''] } });
+    const countEmailFingerprintField = await coll.countDocuments({ emailFingerprint: { $nin: [null, ''] } });
     console.log('\nCounts:');
     console.log('Documents with email field present:', countEmailField);
     console.log('Documents with emailFingerprint present and not empty:', countEmailFingerprintField);
@@ -52,4 +52,4 @@ async function run() {
   }
 }
 
-run();
+void run();

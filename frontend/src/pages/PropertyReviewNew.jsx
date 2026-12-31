@@ -55,7 +55,7 @@ const PropertyReviewNew = () => {
         setChecking(false);
       }
     };
-    if (id) init();
+    if (id) void init();
   }, [id, userId, userRole]);
 
   const handleSubmit = async (e) => {

@@ -26,7 +26,7 @@ const LeaveRequestNew = () => {
         setLoading(false);
       }
     };
-    load();
+    void load();
   }, []);
 
   const approvedBookings = useMemo(() => (bookings || []).filter(b => b.status === 'approved'), [bookings]);

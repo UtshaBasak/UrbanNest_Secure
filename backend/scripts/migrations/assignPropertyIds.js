@@ -65,4 +65,4 @@ const assignPropertyIds = async () => {
 };
 
 // Run the script
-assignPropertyIds();
+void assignPropertyIds();

@@ -121,7 +121,7 @@ const AdminDashboard = () => {
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    fetchAdminData();
+    void fetchAdminData();
   }, [refreshKey]);
 
   // Cleanup timeouts on unmount

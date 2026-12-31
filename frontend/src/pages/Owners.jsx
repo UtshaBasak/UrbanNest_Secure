@@ -49,7 +49,7 @@ const Owners = () => {
         setLoading(false);
       }
     };
-    load();
+    void load();
   }, []);
 
   useEffect(() => {
@@ -64,7 +64,7 @@ const Owners = () => {
         setEligibleOwnerIds(ids);
       } catch { /* silent */ }
     };
-    loadEligible();
+    void loadEligible();
   }, [currentUser]);
 
   const canRate = useMemo(() => currentUser?.role === 'tenant', [currentUser]);

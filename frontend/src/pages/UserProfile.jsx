@@ -52,7 +52,7 @@ const UserProfile = () => {
       let cancelled = false;
       setError('');
       setShowRatingForm(false);
-      fetchUserProfile(() => cancelled);
+      void fetchUserProfile(() => cancelled);
       return () => { cancelled = true; };
     }
   }, [id]);
@@ -74,7 +74,7 @@ const UserProfile = () => {
         if (!cancelled) setIsOwnerFavourited(false);
       }
     };
-    initFav();
+    void initFav();
     return () => { cancelled = true; };
   }, [curId, currentUser?.role, user?.role, id]);
 
@@ -167,7 +167,7 @@ const UserProfile = () => {
         if (!cancelled) setCanViewPhone(false);
       }
     };
-    check();
+    void check();
     return () => { cancelled = true; };
   }, [id, curId, user?.role]);
 
@@ -188,7 +188,7 @@ const UserProfile = () => {
         if (!cancelled) setCanRate(false);
       }
     };
-    check();
+    void check();
     return () => { cancelled = true; };
     // re-check when target user role or id/currentUser changes
   }, [id, curId, user?.role]);

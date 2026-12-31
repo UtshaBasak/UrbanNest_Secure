@@ -40,7 +40,7 @@ const Navbar = () => {
           console.error(error);
         }
       };
-      fetchUnread();
+      void fetchUnread();
       const interval = setInterval(fetchUnread, 30000);
       return () => clearInterval(interval);
     } else {
