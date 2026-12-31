@@ -29,7 +29,7 @@ const registerValidation = [
   body('name').trim().isLength({ min: 2 }).withMessage('Name must be at least 2 characters'),
   body('email')
     .isEmail().withMessage('Please enter a valid email')
-    .customSanitizer(v => v.toLowerCase().trim()),
+    .customSanitizer(v => v?.toLowerCase().trim()),
   body('password').isLength({ min: 12 }).withMessage('Password must be at least 12 characters'),
   body('phone').notEmpty().withMessage('Phone number is required'),
   body('role').optional().isIn(['owner', 'tenant']).withMessage('Invalid role'),
@@ -38,7 +38,7 @@ const registerValidation = [
 const loginValidation = [
   body('email')
     .isEmail().withMessage('Please enter a valid email')
-    .customSanitizer(v => v.toLowerCase().trim()),
+    .customSanitizer(v => v?.toLowerCase().trim()),
   body('password').notEmpty().withMessage('Password is required'),
 ];
 

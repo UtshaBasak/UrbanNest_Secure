@@ -39,6 +39,6 @@ async function passesBotCheck(token) {
 
 /** Middleware for the forms that anyone can send. */
 export const botCheck = async (req, res, next) => {
-  if (await passesBotCheck(req.body.turnstileToken)) return next();
+  if (await passesBotCheck(req.body?.turnstileToken)) return next();
   res.status(400).json({ message: 'The security check did not finish. Please try again.' });
 };
