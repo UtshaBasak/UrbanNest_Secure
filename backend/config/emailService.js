@@ -1,19 +1,4 @@
-import nodemailer from 'nodemailer';
-
-let transporter = null;
-
-function getTransporter() {
-  if (!transporter) {
-    transporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
-      },
-    });
-  }
-  return transporter;
-}
+import { mailer } from './mailer.js';
 
 /**
  * Send an OTP email.
@@ -57,7 +42,6 @@ export async function sendOtpEmail(toEmail, otp, purpose) {
   `;
 
   const mailOptions = {
-    from: `"UrbanNest" <${process.env.EMAIL_USER}>`,
     // An address object is taken as it is, never parsed into several recipients
     to: { name: '', address: toEmail },
     subject: `Your OTP for UrbanNest ${label} is here!`,
@@ -65,10 +49,10 @@ export async function sendOtpEmail(toEmail, otp, purpose) {
   };
 
   try {
-    await getTransporter().sendMail(mailOptions);
-    console.log(`[EmailService] OTP sent to ${toEmail} for ${purpose}`);
+    await mailer.send(mailOptions);
+    console.log(`[EmailService] Code sent for ${purpose}`);
   } catch (error) {
-    console.error('[EmailService] Failed to send email:', error.message);
+    console.error('[EmailService] Failed to send email:', error.message.replaceAll(/[\r\n]/g, ' '));
     throw new Error('Failed to send verification email. Please try again.');
   }
 }

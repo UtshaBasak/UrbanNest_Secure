@@ -31,7 +31,8 @@ nodemailer.createTransport = () => ({
   }
 });
 
-export const lastCode = () => mails.at(-1).html.match(/>(\d{6})</)[1];
+/** The newest one-time code; other emails may have been sent since. */
+export const lastCode = () => mails.map((mail) => mail.html?.match(/>(\d{6})</)?.[1]).filter(Boolean).at(-1);
 
 let databaseUri;
 

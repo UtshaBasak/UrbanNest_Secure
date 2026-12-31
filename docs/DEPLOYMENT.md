@@ -1,0 +1,44 @@
+# Deployment
+
+How to put UrbanNest Secure online, and how to switch on the optional services. Everything here has a
+free plan. Keep the values in the host's settings or in `.env`, never in the repository.
+
+## Render
+
+1. In [Render](https://dashboard.render.com), choose **New**, then **Web Service**, and pick this
+   repository and the branch `main`. Leave the root directory empty.
+2. Build command:
+
+   ```bash
+   npm ci --prefix backend && npm ci --prefix frontend --include=dev && npm run build
+   ```
+
+3. Start command: `npm start`. Health check path: `/api/health`.
+4. Under **Environment**, add `MONGO_URI`, `EMAIL_USER`, the three `GMAIL_` values from the next
+   section, and `NODE_VERSION` with the value `22.24.0`.
+5. In MongoDB Atlas, under **Network Access**, allow the outbound addresses that Render shows for the
+   service.
+6. After the first deploy, add `CLIENT_URL` with the site's `https://` address.
+
+Do not add `NODE_ENV` yourself. Render sets it to `production` when the site runs. If it is also set
+during the build, npm leaves out the build tools and the build fails.
+
+## Email
+
+The site sends from a Gmail account of yours. Render's free plan blocks the usual mail ports, so this
+way uses Gmail's web API. On your own computer, `EMAIL_USER` and `EMAIL_PASS` (an app password) are
+enough.
+
+1. In the [Google Cloud console](https://console.cloud.google.com), create a project and enable the
+   **Gmail API**.
+2. Under **Google Auth Platform**, set up the consent screen for **External** users. Then choose
+   **Publish app**: while it is in testing, Google ends the permission after seven days.
+3. Under **Clients**, create a client of the type **Web application** with the redirect address
+   `https://developers.google.com/oauthplayground`. Note the client ID and secret.
+4. Open the [OAuth Playground](https://developers.google.com/oauthplayground). Under the cog, choose
+   **Use your own OAuth credentials** and enter both.
+5. Enter the scope `https://www.googleapis.com/auth/gmail.send`, which can send and cannot read.
+   Choose **Authorize APIs**, sign in with the Gmail account that sends, and then **Exchange
+   authorization code for tokens**. Note the refresh token.
+6. Set `EMAIL_USER` to the Gmail address, and `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` and
+   `GMAIL_REFRESH_TOKEN` to the three values.
