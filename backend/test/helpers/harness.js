@@ -153,9 +153,9 @@ export async function createBooking(tenant, property, fields = {}) {
 export const rawDocument = (model, id) => model.collection.findOne({ _id: id });
 
 /** Run a backend script against the current test database. */
-export function runScript(script, env = {}) {
+export function runScript(script, env = {}, args = []) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [path.join(backendDir, script)], {
+    const child = spawn(process.execPath, [path.join(backendDir, script), ...args], {
       cwd: backendDir,
       env: { ...process.env, NODE_ENV: 'test', MONGO_URI: databaseUri, ...env }
     });
