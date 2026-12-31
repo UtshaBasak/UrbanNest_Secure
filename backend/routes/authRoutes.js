@@ -16,6 +16,7 @@ import {
 } from '../controllers/authController.js';
 import { startGoogle, finishGoogle, getGoogleJoin, joinWithGoogle } from '../controllers/googleController.js';
 import { isGoogleOn } from '../config/google.js';
+import { botCheck, turnstileSiteKey } from '../config/turnstile.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { sensitiveLimiter } from '../middleware/rateLimit.js';
 import { requireStrings } from '../utils/validation.js';
@@ -48,18 +49,18 @@ const updateProfileValidation = [
 ];
 
 // Public routes
-router.post('/send-otp', sendOtp);
+router.post('/send-otp', botCheck, sendOtp);
 router.post('/verify-otp', verifyOtp);
 router.post('/register', registerValidation, register);
-router.post('/login', loginValidation, login);
+router.post('/login', loginValidation, botCheck, login);
 router.post('/verify-2fa', verify2FA);
 router.post('/refresh', refreshAccessToken);
-router.post('/forgot-password', forgotPassword);
+router.post('/forgot-password', botCheck, forgotPassword);
 router.post('/reset-password', resetPassword);
 router.post('/logout', logout);
 
 // The optional ways to sign in that this site has switched on
-router.get('/options', (req, res) => res.json({ data: { google: isGoogleOn() } }));
+router.get('/options', (req, res) => res.json({ data: { google: isGoogleOn(), turnstile: turnstileSiteKey() } }));
 router.get('/google', startGoogle);
 router.get('/google/callback', finishGoogle);
 router.get('/google/new', getGoogleJoin);

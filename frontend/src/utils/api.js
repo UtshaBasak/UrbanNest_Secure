@@ -14,10 +14,10 @@ const handleResponse = async (response) => {
 
 // ─── OTP / Auth ───────────────────────────────────────────────────────────────
 
-export const sendOtp = async (email, purpose) => {
+export const sendOtp = async (email, purpose, turnstileToken) => {
   const response = await fetch(`${API_BASE_URL}/auth/send-otp`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-    body: JSON.stringify({ email, purpose }),
+    body: JSON.stringify({ email, purpose, turnstileToken }),
   });
   return handleResponse(response);
 };
@@ -43,10 +43,10 @@ export const refreshToken = async () => {
   return handleResponse(response);
 };
 
-export const forgotPassword = async (email) => {
+export const forgotPassword = async (email, turnstileToken) => {
   const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email }),
+    body: JSON.stringify({ email, turnstileToken }),
   });
   return handleResponse(response);
 };
@@ -95,10 +95,10 @@ export const apiChangePassword = async (currentPassword, newPassword) => {
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 
-export const login = async (email, password) => {
+export const login = async (email, password, turnstileToken) => {
   const response = await fetch(`${API_BASE_URL}/auth/login`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, turnstileToken }),
   });
   return handleResponse(response);
 };

@@ -57,3 +57,19 @@ enough.
 
 If Google shows `redirect_uri_mismatch`, compare the address with the list. It must match to the last
 character.
+
+## Bot check
+
+[Turnstile](https://www.cloudflare.com/application-services/products/turnstile/) is free and needs no
+website at Cloudflare. It needs the address of the site, so add it after the first deployment.
+
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/turnstile), open
+   **Turnstile** and choose **Add widget**.
+2. Add the hostname, such as `<name>.onrender.com`, choose the mode **Managed**, and leave
+   pre-clearance off.
+3. In Render, open the service, then **Environment**, and add the site key as `TURNSTILE_SITE_KEY` and
+   the secret key as `TURNSTILE_SECRET_KEY`.
+4. Open the sign-in page in a private window. The check should pass and the button come on.
+
+If the check blocks people, remove both values. The forms then work without it. Leave them out on your
+own computer, or add `localhost` to the widget.
