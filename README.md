@@ -17,6 +17,8 @@ Owners list properties, tenants book and review them, and every piece of persona
 [![Lint](https://github.com/UtshaBasak/UrbanNest_Secure/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/UtshaBasak/UrbanNest_Secure/actions/workflows/lint.yml)
 [![CodeQL](https://github.com/UtshaBasak/UrbanNest_Secure/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/UtshaBasak/UrbanNest_Secure/actions/workflows/github-code-scanning/codeql)
 [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=UtshaBasak_UrbanNest_Secure&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=UtshaBasak_UrbanNest_Secure)
+[![Security rating](https://sonarcloud.io/api/project_badges/measure?project=UtshaBasak_UrbanNest_Secure&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=UtshaBasak_UrbanNest_Secure)
+[![Reliability rating](https://sonarcloud.io/api/project_badges/measure?project=UtshaBasak_UrbanNest_Secure&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=UtshaBasak_UrbanNest_Secure)
 [![Maintainability rating](https://sonarcloud.io/api/project_badges/measure?project=UtshaBasak_UrbanNest_Secure&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=UtshaBasak_UrbanNest_Secure)
 [![Duplicated lines](https://sonarcloud.io/api/project_badges/measure?project=UtshaBasak_UrbanNest_Secure&metric=duplicated_lines_density)](https://sonarcloud.io/summary/new_code?id=UtshaBasak_UrbanNest_Secure)
 [![Lines of code](https://sonarcloud.io/api/project_badges/measure?project=UtshaBasak_UrbanNest_Secure&metric=ncloc)](https://sonarcloud.io/summary/new_code?id=UtshaBasak_UrbanNest_Secure)
