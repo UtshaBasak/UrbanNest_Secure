@@ -8,13 +8,66 @@
 
 Owners list properties, tenants book and review them, and every piece of personal data is encrypted before it reaches the database. RSA, ECC, AES-GCM, SHA-512 and CBC-MAC are written from scratch with JavaScript `BigInt` arithmetic.
 
-![Node.js](https://img.shields.io/badge/Node.js-22.13%2B-339933?logo=node.js&logoColor=white)
-![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose%209-47A248?logo=mongodb&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
+<!-- Live site -->
+[![Live site](https://img.shields.io/website?url=https%3A%2F%2Furbannest-secure.onrender.com&label=live%20site&up_message=online&down_message=offline)](https://urbannest-secure.onrender.com)
+[![Hosted on Render](https://img.shields.io/badge/hosted%20on-Render-000000?logo=render&logoColor=white)](docs/DEPLOYMENT.md)
+
+<!-- Build and security -->
+[![Tests](https://github.com/UtshaBasak/UrbanNest_Secure/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/UtshaBasak/UrbanNest_Secure/actions/workflows/test.yml)
+[![Lint](https://github.com/UtshaBasak/UrbanNest_Secure/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/UtshaBasak/UrbanNest_Secure/actions/workflows/lint.yml)
 [![CodeQL](https://github.com/UtshaBasak/UrbanNest_Secure/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/UtshaBasak/UrbanNest_Secure/actions/workflows/github-code-scanning/codeql)
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=UtshaBasak_UrbanNest_Secure&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=UtshaBasak_UrbanNest_Secure)
+[![Maintainability rating](https://sonarcloud.io/api/project_badges/measure?project=UtshaBasak_UrbanNest_Secure&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=UtshaBasak_UrbanNest_Secure)
+[![Duplicated lines](https://sonarcloud.io/api/project_badges/measure?project=UtshaBasak_UrbanNest_Secure&metric=duplicated_lines_density)](https://sonarcloud.io/summary/new_code?id=UtshaBasak_UrbanNest_Secure)
+[![Lines of code](https://sonarcloud.io/api/project_badges/measure?project=UtshaBasak_UrbanNest_Secure&metric=ncloc)](https://sonarcloud.io/summary/new_code?id=UtshaBasak_UrbanNest_Secure)
+[![Dependabot](https://img.shields.io/badge/Dependabot-enabled-025E8C?logo=dependabot&logoColor=white)](.github/dependabot.yml)
+
+<!-- Hand-written cryptography -->
+[![Cryptography written from scratch](https://img.shields.io/badge/cryptography-written%20from%20scratch-8A2BE2)](#security-architecture)
+[![RSA](https://img.shields.io/badge/RSA-512--bit-6A5ACD)](backend/crypto/rsa.js)
+[![ECC](https://img.shields.io/badge/ECC-secp256k1-6A5ACD)](backend/crypto/ecc.js)
+[![AES-256-GCM](https://img.shields.io/badge/AES-256--GCM-6A5ACD)](backend/crypto/aesGcm.js)
+[![SHA-512 variant](https://img.shields.io/badge/SHA--512-variant-6A5ACD)](backend/crypto/sha512.js)
+[![CBC-MAC](https://img.shields.io/badge/CBC--MAC-integrity-6A5ACD)](backend/crypto/cbc_mac.js)
+
+<!-- Frontend -->
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=61DAFB)](frontend/package.json)
+[![React Router](https://img.shields.io/badge/React%20Router-7-CA4245?logo=reactrouter&logoColor=white)](frontend/package.json)
+[![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](frontend/package.json)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](frontend/package.json)
+[![PostCSS](https://img.shields.io/badge/PostCSS-8-DD3A0A?logo=postcss&logoColor=white)](frontend/package.json)
+[![Lucide icons](https://img.shields.io/badge/Lucide-icons-F56565?logo=lucide&logoColor=white)](frontend/package.json)
+
+<!-- Backend and services -->
+[![Node.js](https://img.shields.io/badge/Node.js-22.13%2B%20or%2024%2B-339933?logo=nodedotjs&logoColor=white)](backend/package.json)
+[![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)](backend/package.json)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose%209-47A248?logo=mongodb&logoColor=white)](backend/package.json)
+[![Helmet](https://img.shields.io/badge/Helmet-9-2C3E50)](backend/package.json)
+[![Nodemailer](https://img.shields.io/badge/Nodemailer-11-0F9DCE)](backend/package.json)
+[![Gmail API](https://img.shields.io/badge/Gmail%20API-optional-EA4335?logo=gmail&logoColor=white)](docs/DEPLOYMENT.md#email)
+[![Google sign-in](https://img.shields.io/badge/Google%20sign--in-optional-4285F4?logo=google&logoColor=white)](docs/DEPLOYMENT.md#google-sign-in)
+[![Cloudflare Turnstile](https://img.shields.io/badge/Turnstile-optional-F38020?logo=cloudflare&logoColor=white)](docs/DEPLOYMENT.md#bot-check)
+
+<!-- Tooling and conventions -->
+[![npm](https://img.shields.io/badge/package%20manager-npm-CB3837?logo=npm&logoColor=white)](package.json)
+[![ES modules](https://img.shields.io/badge/JavaScript-ES%20modules-F7DF1E?logo=javascript&logoColor=F7DF1E)](backend/package.json)
+[![ESLint](https://img.shields.io/badge/ESLint-10-4B32C3?logo=eslint&logoColor=white)](frontend/package.json)
+[![Test runner](https://img.shields.io/badge/test%20runner-node%3Atest-339933?logo=nodedotjs&logoColor=white)](backend/test)
+[![Super-Linter](https://img.shields.io/badge/Super--Linter-slim-2088FF?logo=githubactions&logoColor=white)](.github/workflows/lint.yml)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-FE5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
+
+<!-- Repository -->
+[![Last commit](https://img.shields.io/github/last-commit/UtshaBasak/UrbanNest_Secure/main)](https://github.com/UtshaBasak/UrbanNest_Secure/commits/main)
+[![Commit activity](https://img.shields.io/github/commit-activity/m/UtshaBasak/UrbanNest_Secure)](https://github.com/UtshaBasak/UrbanNest_Secure/graphs/commit-activity)
+[![Total commits](https://img.shields.io/github/commit-activity/t/UtshaBasak/UrbanNest_Secure?label=commits)](https://github.com/UtshaBasak/UrbanNest_Secure/commits/main)
+[![Contributors](https://img.shields.io/github/contributors/UtshaBasak/UrbanNest_Secure)](https://github.com/UtshaBasak/UrbanNest_Secure/graphs/contributors)
+[![Open issues](https://img.shields.io/github/issues/UtshaBasak/UrbanNest_Secure)](https://github.com/UtshaBasak/UrbanNest_Secure/issues)
+[![Open pull requests](https://img.shields.io/github/issues-pr/UtshaBasak/UrbanNest_Secure)](https://github.com/UtshaBasak/UrbanNest_Secure/pulls)
+[![Merged pull requests](https://img.shields.io/github/issues-search/UtshaBasak/UrbanNest_Secure?query=is%3Apr%20is%3Amerged&label=merged%20PRs&color=8250df)](https://github.com/UtshaBasak/UrbanNest_Secure/pulls?q=is%3Apr+is%3Amerged)
+[![Top language](https://img.shields.io/github/languages/top/UtshaBasak/UrbanNest_Secure)](https://github.com/UtshaBasak/UrbanNest_Secure/search?l=javascript)
+[![Repository size](https://img.shields.io/github/repo-size/UtshaBasak/UrbanNest_Secure)](https://github.com/UtshaBasak/UrbanNest_Secure)
+[![Stars](https://img.shields.io/github/stars/UtshaBasak/UrbanNest_Secure?style=flat)](https://github.com/UtshaBasak/UrbanNest_Secure/stargazers)
+[![Forks](https://img.shields.io/github/forks/UtshaBasak/UrbanNest_Secure?style=flat)](https://github.com/UtshaBasak/UrbanNest_Secure/forks)
 
 </div>
 
