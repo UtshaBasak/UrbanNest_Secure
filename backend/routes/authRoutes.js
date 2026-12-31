@@ -14,6 +14,8 @@ import {
   forgotPassword,
   resetPassword,
 } from '../controllers/authController.js';
+import { startGoogle, finishGoogle, getGoogleJoin, joinWithGoogle } from '../controllers/googleController.js';
+import { isGoogleOn } from '../config/google.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { sensitiveLimiter } from '../middleware/rateLimit.js';
 import { requireStrings } from '../utils/validation.js';
@@ -55,6 +57,13 @@ router.post('/refresh', refreshAccessToken);
 router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);
 router.post('/logout', logout);
+
+// The optional ways to sign in that this site has switched on
+router.get('/options', (req, res) => res.json({ data: { google: isGoogleOn() } }));
+router.get('/google', startGoogle);
+router.get('/google/callback', finishGoogle);
+router.get('/google/new', getGoogleJoin);
+router.post('/google/new', joinWithGoogle);
 
 // Protected routes
 router.get('/me', authenticateToken, getCurrentUser);

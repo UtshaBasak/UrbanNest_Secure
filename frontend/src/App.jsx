@@ -31,6 +31,7 @@ const Chat = lazy(() => import('./pages/Chat'));
 const LeaveRequests = lazy(() => import('./pages/LeaveRequests'));
 const LeaveRequestNew = lazy(() => import('./pages/LeaveRequestNew'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const RegisterGoogle = lazy(() => import('./pages/RegisterGoogle'));
 const ForceChangePassword = lazy(() => import('./pages/ForceChangePassword'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
@@ -102,6 +103,7 @@ function App() {
                 <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route path="/force-change-password" element={<ForceChangePassword />} />
                 <Route path="/register" element={<Register />} />
+                <Route path="/register/google" element={<RegisterGoogle />} />
                 <Route path="/users/:id" element={<UserProfile />} />
                 <Route path="/users/:id/ratings" element={<UserRatings />} />
                 <Route path="/property/:id/reviews" element={<PropertyReviews />} />
