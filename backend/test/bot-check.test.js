@@ -68,11 +68,13 @@ test('the browser may load the widget only where it is switched on', async () =>
     const res = await fetch(`http://127.0.0.1:${app.address().port}/api/health`);
     app.closeAllConnections();
     app.close();
-    return res.headers.get('content-security-policy');
+    const parts = res.headers.get('content-security-policy').split(';').map((part) => part.trim().split(' '));
+    return Object.fromEntries(parts.map(([name, ...sources]) => [name, sources]));
   };
   const on = await policy();
-  assert.match(on, new RegExp(`script-src 'self' https://${HOST}`));
-  assert.match(on, new RegExp(`frame-src https://${HOST}`));
+  assert.deepEqual(on['script-src'], ["'self'", `https://${HOST}`]);
+  assert.deepEqual(on['frame-src'], [`https://${HOST}`]);
   delete process.env.TURNSTILE_SITE_KEY;
-  assert.ok(!(await policy()).includes('cloudflare'));
+  const off = await policy();
+  assert.deepEqual([off['script-src'], off['frame-src']], [["'self'"], ["'none'"]]);
 });
