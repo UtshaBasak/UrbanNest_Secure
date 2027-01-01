@@ -1,7 +1,5 @@
 import mongoose from 'mongoose';
-import { encrypt } from '../crypto/rsa.js';
-import { cachedDecrypt } from '../crypto/decryptCache.js';
-import { getPublicKey, getPrivateKey } from '../crypto/keyManager.js';
+import { encryptField, decryptField } from '../crypto/fieldCrypto.js';
 
 // Both texts can contain names and listing titles, so only their encrypted
 // copies are stored. Notifications from before that still hold plain text.
@@ -25,7 +23,7 @@ const NotificationSchema = new mongoose.Schema(
 NotificationSchema.pre('save', function () {
   for (const field of TEXT_FIELDS) {
     if (!this.isModified(field) || !this[field]) continue;
-    this[`${field}Encrypted`] = encrypt(this[field], getPublicKey('user-data'));
+    this[`${field}Encrypted`] = encryptField(this[field]);
     this[field] = undefined;
   }
 });
@@ -35,8 +33,7 @@ NotificationSchema.pre('save', function () {
  * so the text is encrypted here, and only once.
  */
 NotificationSchema.statics.sendToAll = function (users, { title, message, link = '', meta = {} }) {
-  const key = getPublicKey('user-data');
-  const texts = { titleEncrypted: encrypt(title, key), messageEncrypted: encrypt(message, key) };
+  const texts = { titleEncrypted: encryptField(title), messageEncrypted: encryptField(message) };
   return this.insertMany(users.map((user) => ({ user, link, meta, ...texts })));
 };
 
@@ -45,7 +42,7 @@ NotificationSchema.methods.toJSON = function () {
   const obj = this.toObject();
   for (const field of TEXT_FIELDS) {
     const ciphertext = obj[`${field}Encrypted`];
-    if (ciphertext) obj[field] = cachedDecrypt(ciphertext, getPrivateKey('user-data'));
+    if (ciphertext) obj[field] = decryptField(ciphertext);
     delete obj[`${field}Encrypted`];
   }
   return obj;

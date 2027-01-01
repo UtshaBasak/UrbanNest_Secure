@@ -9,7 +9,8 @@ import { hashToken } from '../middleware/auth.js';
 import { fingerprint, encrypt, decrypt } from '../crypto/rsa.js';
 import { getPublicKey } from '../crypto/keyManager.js';
 import { randomString } from '../crypto/random.js';
-import { sha512Hex, generateSalt } from '../crypto/sha512.js';
+import { generateSalt } from '../crypto/sha512.js';
+import { hashPassword } from '../crypto/passwords.js';
 import { sendOtp as sendOtpCode, consumeOtp } from '../utils/otp.js';
 import { isEmailLike } from '../utils/validation.js';
 import { validatePasswordPolicy } from '../utils/passwordPolicy.js';
@@ -230,7 +231,7 @@ export const login = async (req, res) => {
     // password), so nobody can find out which emails have an account
     const refuse = () => res.status(401).json({ message: LOGIN_REFUSED });
     if (!user || !user.isActive) {
-      sha512Hex(password + generateSalt()); // take about as long as a real check
+      await hashPassword(password, generateSalt()); // take about as long as a real check
       return refuse();
     }
 

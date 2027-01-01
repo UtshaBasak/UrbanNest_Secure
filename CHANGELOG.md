@@ -12,6 +12,7 @@ There is no numbered release yet.
 - News by email about bookings and leave requests, and alerts for saved homes, with a switch to turn
   them off
 - Administrators can switch accounts off and on, send announcements and see an activity log
+- `MASTER_KEY`, which protects the encryption keys with a secret outside the database
 - A setting that proves to Google Search Console who owns the site
 - GitHub shows for each merge whether it went live
 - A deployment guide, backend and frontend tests, and a check of every pull request
@@ -21,6 +22,10 @@ There is no numbered release yet.
 
 - Chat messages use a hand-written AES-256-GCM instead of the one built into Node. Older messages stay
   readable.
+- RSA keys have 2048 bits instead of 512. They protect an AES-256 key, which encrypts the values in the
+  database. Existing data is upgraded at the first start, and older versions cannot read it afterwards.
+- Passwords are hashed with a hand-written scrypt, which makes guessing slow. Existing passwords keep
+  working.
 - A booking is charged by the month, and by 1/30 of the rent for each extra day
 - An account with a password older than 90 days can only read until the password is changed
 - Long chats, large lists and searches no longer block the server

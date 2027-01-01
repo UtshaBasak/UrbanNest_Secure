@@ -2,12 +2,15 @@
 import './config/env.js';
 import { createApp } from './app.js';
 import connectDB, { createIndexes } from './config/db.js';
-import { initializeAllKeys } from './crypto/keyManager.js';
+import { initializeAllKeys, upgradeValues } from './crypto/keyManager.js';
 
 // Connect to database and initialize encryption keys
 const startServer = async () => {
   await connectDB();
-  await initializeAllKeys();
+  const { changed } = await initializeAllKeys();
+  // While Render switches over, the previous version still writes with the old
+  // key for a moment. Those records are picked up here, or at the next start.
+  if (changed) setTimeout(() => { upgradeValues().catch(console.error); }, 5 * 60 * 1000).unref();
   for (const problem of await createIndexes()) {
     console.error(`[Database] Index not created for ${problem}`);
   }

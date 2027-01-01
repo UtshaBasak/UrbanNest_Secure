@@ -35,5 +35,5 @@ test('an old conversation key is wrapped and its messages stay readable', async 
   await Message.create({ conversation: _id, sender: bob._id, text: '[encrypted]', isEncrypted: true, encryptedEnvelope: encryptMessage('old message', pair.publicKey) });
   await new Client(server.url, alice).post(`/api/chat/${_id}/messages`, { text: 'new message' });
   assert.deepEqual(await texts(_id), ['old message', 'new message']);
-  assert.match((await rawDocument(Conversation, _id)).eccPrivateKey, /^rsa:/);
+  assert.match((await rawDocument(Conversation, _id)).eccPrivateKey, /^v2:/);
 });

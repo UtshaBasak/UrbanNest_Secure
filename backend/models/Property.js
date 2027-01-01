@@ -1,7 +1,6 @@
 import mongoose from 'mongoose';
-import { encrypt } from '../crypto/rsa.js';
-import { cachedDecrypt as decrypt } from '../crypto/decryptCache.js';
-import { getPublicKey, getPrivateKey } from '../crypto/keyManager.js';
+import { encryptField, decryptField } from '../crypto/fieldCrypto.js';
+import { getDataKey } from '../crypto/keyManager.js';
 import { randomString } from '../crypto/random.js';
 import { wipeEncryptedPlaintext } from '../utils/plaintext.js';
 
@@ -132,7 +131,7 @@ const propertySchema = new mongoose.Schema({
   timestamps: true
 });
 
-// ─── Pre-save: RSA encryption of property data ──────────────────────────────
+// ─── Pre-save: encryption of property data ──────────────────────────────
 propertySchema.pre('save', async function () {
   // Detect if any encryptable field was modified
   const encryptableFields = ['title', 'description', 'location', 'latitude', 'longitude',
@@ -141,68 +140,67 @@ propertySchema.pre('save', async function () {
   const anyChanged = encryptableFields.some(f => this.isModified(f));
   if (!anyChanged) return;
 
-  let pubKey;
   try {
-    pubKey = getPublicKey('user-data');
+    getDataKey();
   } catch (e) {
     throw new Error('Encryption keys unavailable; cannot save property data at this time');
   }
 
   try {
     if (this.isModified('title') && this.title != null) {
-      this.titleEncrypted = encrypt(String(this.title), pubKey);
+      this.titleEncrypted = encryptField(String(this.title));
       this.title = undefined;
     }
     if (this.isModified('description') && this.description != null) {
-      this.descriptionEncrypted = encrypt(String(this.description), pubKey);
+      this.descriptionEncrypted = encryptField(String(this.description));
       this.description = undefined;
     }
     if (this.isModified('location') && this.location != null) {
-      this.locationEncrypted = encrypt(String(this.location), pubKey);
+      this.locationEncrypted = encryptField(String(this.location));
       this.location = undefined;
     }
     if ((this.isModified('latitude') && this.latitude != null) || (this.isModified('coordinates.latitude') && this.coordinates?.latitude != null)) {
       const lat = this.latitude != null ? this.latitude : this.coordinates.latitude;
-      this.latitudeEncrypted = encrypt(String(lat), pubKey);
+      this.latitudeEncrypted = encryptField(String(lat));
       this.latitude = undefined;
       if (this.coordinates) this.coordinates.latitude = undefined;
     }
     if ((this.isModified('longitude') && this.longitude != null) || (this.isModified('coordinates.longitude') && this.coordinates?.longitude != null)) {
       const lng = this.longitude != null ? this.longitude : this.coordinates.longitude;
-      this.longitudeEncrypted = encrypt(String(lng), pubKey);
+      this.longitudeEncrypted = encryptField(String(lng));
       this.longitude = undefined;
       if (this.coordinates) this.coordinates.longitude = undefined;
     }
     if (this.isModified('price') && this.price != null) {
-      this.priceEncrypted = encrypt(String(this.price), pubKey);
+      this.priceEncrypted = encryptField(String(this.price));
       this.price = undefined;
     }
     if (this.isModified('bedrooms') && this.bedrooms != null) {
-      this.bedroomsEncrypted = encrypt(String(this.bedrooms), pubKey);
+      this.bedroomsEncrypted = encryptField(String(this.bedrooms));
       this.bedrooms = undefined;
     }
     if (this.isModified('bathrooms') && this.bathrooms != null) {
-      this.bathroomsEncrypted = encrypt(String(this.bathrooms), pubKey);
+      this.bathroomsEncrypted = encryptField(String(this.bathrooms));
       this.bathrooms = undefined;
     }
     if (this.isModified('area') && this.area != null) {
-      this.areaEncrypted = encrypt(String(this.area), pubKey);
+      this.areaEncrypted = encryptField(String(this.area));
       this.area = undefined;
     }
     if (this.isModified('size') && this.size != null) {
-      this.sizeEncrypted = encrypt(String(this.size), pubKey);
+      this.sizeEncrypted = encryptField(String(this.size));
       this.size = undefined;
     }
     if (this.isModified('propertyType') && this.propertyType != null) {
-      this.propertyTypeEncrypted = encrypt(String(this.propertyType), pubKey);
+      this.propertyTypeEncrypted = encryptField(String(this.propertyType));
       this.propertyType = undefined;
     }
     if (this.isModified('type') && this.type != null) {
-      this.typeEncrypted = encrypt(String(this.type), pubKey);
+      this.typeEncrypted = encryptField(String(this.type));
       this.type = undefined;
     }
     if (this.isModified('amenities') && this.amenities && this.amenities.length > 0) {
-      this.amenitiesEncrypted = encrypt(JSON.stringify(this.amenities), pubKey);
+      this.amenitiesEncrypted = encryptField(JSON.stringify(this.amenities));
       // Keep amenities array empty in DB — the encrypted blob has the real data
       this.amenities = [];
     } else if (this.isModified('amenities')) {
@@ -219,7 +217,7 @@ propertySchema.pre('save', async function () {
 
     this.isEncrypted = true;
   } catch (err) {
-    console.error('[Property] RSA encryption error during save:', err.message);
+    console.error('[Property] Encryption error during save:', err.message);
     throw err;
   }
 });
@@ -250,46 +248,45 @@ propertySchema.methods.getDecryptedData = function () {
   }
   if (this.isEncrypted) {
     try {
-      const privKey = getPrivateKey('user-data');
-      if (this.titleEncrypted)       obj.title       = decrypt(this.titleEncrypted, privKey);
-      if (this.descriptionEncrypted) obj.description = decrypt(this.descriptionEncrypted, privKey);
-      if (this.locationEncrypted)    obj.location    = decrypt(this.locationEncrypted, privKey);
+      if (this.titleEncrypted)       obj.title       = decryptField(this.titleEncrypted);
+      if (this.descriptionEncrypted) obj.description = decryptField(this.descriptionEncrypted);
+      if (this.locationEncrypted)    obj.location    = decryptField(this.locationEncrypted);
       if (this.latitudeEncrypted) {
-        const val = decrypt(this.latitudeEncrypted, privKey);
+        const val = decryptField(this.latitudeEncrypted);
         obj.latitude = parseFloat(val);
         if (!obj.coordinates) obj.coordinates = {};
         obj.coordinates.latitude = obj.latitude;
       }
       if (this.longitudeEncrypted) {
-        const val = decrypt(this.longitudeEncrypted, privKey);
+        const val = decryptField(this.longitudeEncrypted);
         obj.longitude = parseFloat(val);
         if (!obj.coordinates) obj.coordinates = {};
         obj.coordinates.longitude = obj.longitude;
       }
       if (this.priceEncrypted) {
-        obj.price = parseFloat(decrypt(this.priceEncrypted, privKey));
+        obj.price = parseFloat(decryptField(this.priceEncrypted));
       }
       if (this.bedroomsEncrypted) {
-        obj.bedrooms = parseInt(decrypt(this.bedroomsEncrypted, privKey), 10);
+        obj.bedrooms = parseInt(decryptField(this.bedroomsEncrypted), 10);
       }
       if (this.bathroomsEncrypted) {
-        obj.bathrooms = parseInt(decrypt(this.bathroomsEncrypted, privKey), 10);
+        obj.bathrooms = parseInt(decryptField(this.bathroomsEncrypted), 10);
       }
       if (this.areaEncrypted) {
-        obj.area = parseFloat(decrypt(this.areaEncrypted, privKey));
+        obj.area = parseFloat(decryptField(this.areaEncrypted));
       }
       if (this.sizeEncrypted) {
-        obj.size = parseFloat(decrypt(this.sizeEncrypted, privKey));
+        obj.size = parseFloat(decryptField(this.sizeEncrypted));
       }
       if (this.propertyTypeEncrypted) {
-        obj.propertyType = decrypt(this.propertyTypeEncrypted, privKey);
+        obj.propertyType = decryptField(this.propertyTypeEncrypted);
       }
       if (this.typeEncrypted) {
-        obj.type = decrypt(this.typeEncrypted, privKey);
+        obj.type = decryptField(this.typeEncrypted);
       }
       if (this.amenitiesEncrypted) {
         try {
-          obj.amenities = JSON.parse(decrypt(this.amenitiesEncrypted, privKey));
+          obj.amenities = JSON.parse(decryptField(this.amenitiesEncrypted));
         } catch { obj.amenities = []; }
       }
     } catch (e) {
