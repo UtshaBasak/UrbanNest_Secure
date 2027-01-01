@@ -1,4 +1,5 @@
 import express from 'express';
+import { readFileSync } from 'node:fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import cors from 'cors';
@@ -8,6 +9,7 @@ import morgan from 'morgan';
 import { authLimiter, apiLimiter } from './middleware/rateLimit.js';
 import { turnstileSiteKey, TURNSTILE_ORIGIN } from './config/turnstile.js';
 import { csrfProtection, csrfTokenHandler } from './middleware/csrf.js';
+import { withSiteVerification } from './utils/siteVerification.js';
 
 // Import routes
 import authRoutes from './routes/authRoutes.js';
@@ -165,11 +167,19 @@ export function createApp() {
     const __dirname = path.dirname(__filename);
     const distPath = path.join(__dirname, '../frontend/dist');
 
-    app.use(express.static(distPath));
+    const indexPath = path.join(distPath, 'index.html');
+    // Read once at the start: the setting and the built page do not change while the site runs
+    const verifiedPage = process.env.GOOGLE_SITE_VERIFICATION
+      ? withSiteVerification(readFileSync(indexPath, 'utf8'))
+      : null;
+
+    // The page itself is left to the route below, so that "/" carries the tag too
+    app.use(express.static(distPath, { index: false }));
 
     // Serve index.html for non-API routes (client-side routing)
     app.get(/^\/(?!api).*/, (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+      if (verifiedPage) return res.type('html').send(verifiedPage);
+      res.sendFile(indexPath);
     });
   }
 
