@@ -2,7 +2,8 @@ import mongoose from 'mongoose';
 import { fingerprint } from '../crypto/rsa.js';
 import { encryptField, decryptField } from '../crypto/fieldCrypto.js';
 import { getPublicKey } from '../crypto/keyManager.js';
-import { sha512Hex, generateSalt } from '../crypto/sha512.js';
+import { generateSalt } from '../crypto/sha512.js';
+import { checkPassword, hashPassword } from '../crypto/passwords.js';
 import { isEmailLike } from '../utils/validation.js';
 import { wipeEncryptedPlaintext } from '../utils/plaintext.js';
 
@@ -82,8 +83,7 @@ userSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
   const salt = generateSalt(16); // fixed-length hex salt
   this.passwordSalt = salt;
-  const digest = sha512Hex(this.password + salt);
-  this.password = digest;
+  this.password = await hashPassword(this.password, salt);
   this.passwordChangedAt = new Date();
 });
 
@@ -141,10 +141,7 @@ userSchema.post('save', async function () {
 // ─── Instance methods ─────────────────────────────────────────────────────────
 
 userSchema.methods.comparePassword = async function (candidatePassword) {
-  const salt = this.passwordSalt || '';
-  const combined = salt ? candidatePassword + salt : candidatePassword;
-  const digest = sha512Hex(combined);
-  return digest === this.password;
+  return checkPassword(candidatePassword, this.passwordSalt || '', this.password);
 };
 
 userSchema.methods.isLocked = function () {

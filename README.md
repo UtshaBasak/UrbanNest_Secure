@@ -30,6 +30,7 @@ Owners list properties, tenants book and review them, and every piece of persona
 [![ECC](https://img.shields.io/badge/ECC-secp256k1-6A5ACD)](backend/crypto/ecc.js)
 [![AES-256-GCM](https://img.shields.io/badge/AES-256--GCM-6A5ACD)](backend/crypto/aesGcm.js)
 [![SHA-512 variant](https://img.shields.io/badge/SHA--512-variant-6A5ACD)](backend/crypto/sha512.js)
+[![scrypt](https://img.shields.io/badge/scrypt-passwords-6A5ACD)](backend/crypto/scrypt.js)
 [![CBC-MAC](https://img.shields.io/badge/CBC--MAC-integrity-6A5ACD)](backend/crypto/cbc_mac.js)
 
 <!-- Frontend -->
@@ -148,6 +149,7 @@ All primitives live in [`backend/crypto/`](backend/crypto) and are implemented b
 | [`aesGcm.js`](backend/crypto/aesGcm.js) | AES-256 block cipher and GCM mode (encryption with tamper detection) for database values, chat messages and stored private keys |
 | [`fieldCrypto.js`](backend/crypto/fieldCrypto.js), [`seal.js`](backend/crypto/seal.js) | Encryption of the single values in the database with the AES data key |
 | [`sha512.js`](backend/crypto/sha512.js) | SHA-512 hash (a variant, see [limitations](#security-notes-and-limitations)) and random salt generation |
+| [`scrypt.js`](backend/crypto/scrypt.js), [`passwords.js`](backend/crypto/passwords.js) | Slow, memory-hard password hashes (scrypt with SHA-256, checked against RFC 7914) |
 | [`cbc_mac.js`](backend/crypto/cbc_mac.js) | CBC-MAC built on SHA-512 for integrity checks |
 | [`sessionToken.js`](backend/crypto/sessionToken.js) | Session tokens: payload + length-prefixed CBC-MAC tag under a server-only key |
 | [`random.js`](backend/crypto/random.js) | Keys, salts, OTPs and IDs drawn from the platform CSPRNG (`crypto.getRandomValues`) |
@@ -159,7 +161,7 @@ All primitives live in [`backend/crypto/`](backend/crypto) and are implemented b
 
 1. **Encryption at rest.** Mongoose `pre('save')` hooks encrypt PII, property details and notification texts with AES-256-GCM before a document is written. The AES key is stored only in a form that the RSA-2048 private key can open. A `post('save')` hook then removes the plain-text copy of every field that has an encrypted one.
 2. **Look-ups without plaintext.** An e-mail address is never stored in the clear. Users are found through a deterministic RSA **fingerprint** of the lower-cased address.
-3. **Password storage.** Passwords are salted with a random 16-byte salt and hashed with SHA-512.
+3. **Password storage.** Passwords are salted with a random 16-byte salt and hashed with SHA-512 and then scrypt, which needs 16 MB of memory for each guess. Hashes from before scrypt are strengthened when the server starts.
 4. **Session management.** Access tokens (15 min) and refresh tokens (24 h) are issued as `HttpOnly`, `SameSite` cookies (`Secure` in production). An access token carries `iat`, `exp` and a random `jti`, and is authenticated with a CBC-MAC whose key is derived from the server's RSA private key, so only the server can mint one. A refresh token is a random string that the server looks up in its database, where its expiry is stored; it works once and is replaced on every refresh. Sessions are bound to the client IP (enforced in production), end on logout, and stop working when the password changes.
 5. **Account protection.** Accounts lock for 30 minutes after 5 failed logins, and every refused login gets the same answer, so the login page does not reveal which emails have an account. OTPs expire after 10 minutes, are stored only as a SHA-512 hash together with their purpose and account (without a random salt), are destroyed after 5 wrong guesses, and email-change codes are bound to the requesting account. Passwords expire after 90 days: the account can then only read data until the password is changed. Auth and password-check endpoints are rate-limited.
    Someone who joins with Google has no password until they choose one through "Forgot password". Google sign-in uses a signed, short-lived `state` cookie, and the server fetches the profile from Google itself. Only an RSA fingerprint of the Google id is stored.
@@ -254,6 +256,7 @@ Then edit `.env` in the **repository root**:
 | Variable | Required | Description |
 | :--- | :---: | :--- |
 | `MONGO_URI` | ✅ | MongoDB connection string |
+| `MASTER_KEY` | | Protects the encryption keys with a secret that is not in the database. Recommended for a real site, and **must never be lost**. See [Deployment](docs/DEPLOYMENT.md#master-key) |
 | `EMAIL_USER` | ✅ | Gmail address that sends OTP e-mails |
 | `EMAIL_PASS` | ✅ | Gmail App Password. Not needed with the three `GMAIL_` values |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` | | Send email through Gmail's web API instead. Needed on Render's free plan, which blocks the mail ports. See [Deployment](docs/DEPLOYMENT.md#email) |
@@ -268,7 +271,7 @@ Then edit `.env` in the **repository root**:
 | `ADMIN_NAME` | | Display name for the admin account |
 | `ADMIN_PHONE` | | Phone number for the admin account (default `+1234567890`) |
 
-> Encryption keys are generated automatically on first start and stored in MongoDB. You don't need to create any key files.
+> Encryption keys are generated automatically on first start and stored in MongoDB. You don't need to create any key files. Set `MASTER_KEY` to protect them with a secret outside the database.
 
 ### 4. Create an administrator (optional)
 
@@ -305,6 +308,7 @@ Run from the **repository root**:
 | `npm start` | Start the API without auto-reload. For production, also set `NODE_ENV=production` |
 | `npm run lint` | Lint the frontend |
 | `npm test` | Run the frontend and backend tests (see [Running the tests](#running-the-tests)) |
+| `npm run new-master-key` | Print a new random `MASTER_KEY` |
 | `npm run create-admin` | Create or promote the administrator account |
 
 Data migrations, run from `backend/`. Back up the database first. They exit with a non-zero code if
@@ -391,11 +395,11 @@ This project is for learning, and the trade-offs are documented on purpose:
 - **The SHA-512 here is a variant.** Two of its 80 round constants differ from the standard, so its results do not match other SHA-512 tools. It is used the same way everywhere, so the app works, but this variant has never been reviewed by experts. The constants must stay as they are: stored passwords and keys depend on them.
 - **Fingerprints can be guessed at.** They are deterministic, so somebody with a copy of the database can test whether a certain email address is in it.
 - **Databases from before RSA-2048 are upgraded at the first start.** Older versions of the code cannot read them afterwards. To go back, restore a backup from before. Such a backup is still protected only by 512-bit keys, so keep it private.
-- **Encryption keys live in the same database as the data.** Private keys are wrapped with a key derived from the server ECC key, which is stored alongside them, so anyone with full database access can recover them. A production system would keep keys in a KMS or HSM. Key rotation exists in [`keyManager.js`](backend/crypto/keyManager.js) but is not exposed, because rotating the user-data key would also require re-encrypting all PII and recomputing email fingerprints.
+- **Without `MASTER_KEY`, the encryption keys are only as safe as the database.** They are stored next to the data, so anyone with a full copy can read it. With `MASTER_KEY`, such a copy is not enough, except for copies made before it was set.
 - **Not everything is encrypted.** Images, review and rating comments, and the messages sent with booking and leave requests are stored as plain text.
 - **Some decrypted text stays in server memory.** Decryption in pure `BigInt` is slow, so recent results, including chat messages, are kept in a size-limited cache. It is never written to disk.
 - **Random numbers come from the operating system** (`crypto.getRandomValues`). This is the one piece that is not hand-written: keys are only safe if they cannot be predicted, and code alone cannot produce true randomness. Every cipher, hash and authentication code in the app is the project's own code.
-- **Passwords use one round of salted SHA-512.** That's fine for the exercise, but production systems should use a slow, memory-hard KDF such as Argon2id, scrypt or bcrypt.
+- **scrypt uses moderate settings** (N = 2^14, r = 8, p = 1), so that logins stay quick on a small server. Stronger servers should use a larger N.
 
 If you find a security issue, please report it privately, as [SECURITY.md](SECURITY.md) describes.
 

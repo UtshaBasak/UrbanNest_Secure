@@ -9,12 +9,16 @@ import { sha512Hex } from '../crypto/sha512.js';
 import { decryptField, encryptField } from '../crypto/fieldCrypto.js';
 import { bytesToHex, hexToBytes, isSealed } from '../crypto/seal.js';
 import { getPublicKey, initializeAllKeys, upgradeValues } from '../crypto/keyManager.js';
+import { randomString } from '../crypto/random.js';
+import { passwordCost } from '../crypto/passwords.js';
 import User from '../models/User.js';
 import Property from '../models/Property.js';
 import Notification from '../models/Notification.js';
 
 const collection = (name) => mongoose.connection.collection(name);
 const old = generateKeyPair(512);
+passwordCost.logN = 4;
+const known = randomString(20, 'abcdefghijklmnopqrstuvwxyz'); // made up for each run
 const withOldKey = (text) => encrypt(text, old.publicKey);
 
 /** Stores keys the way earlier versions did: 512 bits, wrapped with XOR. */
@@ -40,6 +44,8 @@ const oldUser = (fields) => ({
   emailEncrypted: withOldKey('Karim@example.com'),
   emailFingerprint: fingerprint('karim@example.com', old.publicKey),
   phoneEncrypted: '',
+  password: sha512Hex(`${known}salt`),
+  passwordSalt: 'salt',
   isEncrypted: true,
   isActive: true,
   role: 'owner',
@@ -102,6 +108,13 @@ test('people are still found by email and by their Google account', async () => 
   assert.equal(googleFingerprint, fingerprint('google:123456789012345678901', key));
 });
 
+test('an old password still works, and its hash is a slow one now', async () => {
+  const user = await User.findById(userId).select('+password +passwordSalt');
+  assert.match(user.password, /^scrypt:/);
+  assert.equal(await user.comparePassword(known), true);
+  assert.equal(await user.comparePassword(`${known}x`), false);
+});
+
 test('nothing stays behind in the old form', async () => {
   for (const name of ['users', 'properties', 'notifications']) {
     for (const doc of await collection(name).find().toArray()) {
@@ -122,7 +135,8 @@ test('a record that the previous version wrote during the change is picked up la
     emailFingerprint: fingerprint('late@example.com', old.publicKey)
   }));
   assert.equal((await User.findById(insertedId)).getDecryptedData().name, 'Late');
-  assert.deepEqual(await upgradeValues(), { changed: 1, failed: 0 });
+  // Its details and its password are two steps
+  assert.deepEqual(await upgradeValues(), { changed: 2, failed: 0 });
   assert.equal((await collection('users').findOne({ _id: insertedId })).emailFingerprint,
     fingerprint('late@example.com', getPublicKey('user-data')));
 });

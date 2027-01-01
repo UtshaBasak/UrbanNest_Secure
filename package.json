@@ -20,6 +20,7 @@
     "start": "npm start --prefix backend",
     "lint": "npm run lint --prefix frontend",
     "test": "npm test --prefix frontend && npm test --prefix backend",
+    "new-master-key": "npm run new-master-key --prefix backend --silent",
     "create-admin": "npm run create-admin --prefix backend"
   },
   "devDependencies": {
