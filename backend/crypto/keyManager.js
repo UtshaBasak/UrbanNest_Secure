@@ -5,7 +5,9 @@
  *   seals the values in the database (see fieldCrypto.js). Its public key also
  *   makes the fingerprints for look-ups.
  * - 'otp' and 'session': their private keys are the secret behind the tokens.
- * - 'server-ecc': protects the three private keys above.
+ * - 'server-ecc': protects the three private keys above, together with MASTER_KEY
+ *   from the environment if that is set. Only then is a copy of the database not
+ *   enough to read it.
  */
 import mongoose from 'mongoose';
 import { generateKeyPair, serializeKey, deserializeKey, encapsulateKey, decapsulateKey } from './rsa.js';
@@ -75,14 +77,31 @@ async function ensureServerECC() {
   return serverECC;
 }
 
-const wrapKeyOf = (shared) => hexToBytes(sha512Hex(`urbannest-key-wrap|${shared}`).slice(0, 64));
+const MIN_MASTER_KEY = 32;
 
-/** The private key, sealed with a secret shared by the server key and a new ECC key. */
+/** The secret that is never stored in the database, or '' when it is not used. */
+function masterKey() {
+  const value = (process.env.MASTER_KEY || '').trim();
+  if (value && value.length < MIN_MASTER_KEY) {
+    throw new Error(`MASTER_KEY needs at least ${MIN_MASTER_KEY} characters. "npm run new-master-key" makes one.`);
+  }
+  return value;
+}
+
+const wrapKeyOf = (shared, master) => (
+  hexToBytes(sha512Hex(['urbannest-key-wrap', shared, ...(master ? [master] : [])].join('|')).slice(0, 64))
+);
+
+/** The private key, sealed with the master key and a secret shared by the server key and a new ECC key. */
 async function wrapPrivateKey(privateKey) {
   const server = await ensureServerECC();
   const once = generateECCKeyPair();
   const shared = deriveSharedSecret(server.private, once.publicKey);
-  return { privateKey: seal(serializeKey(privateKey), wrapKeyOf(shared)), ecc: { public: once.publicKey, privateWrapped: true } };
+  const master = masterKey();
+  return {
+    privateKey: seal(serializeKey(privateKey), wrapKeyOf(shared, master)),
+    ecc: { public: once.publicKey, privateWrapped: true, masterKey: Boolean(master) },
+  };
 }
 
 /** How old records are wrapped: XOR with the first half of a hash. */
@@ -95,9 +114,26 @@ async function unwrapPrivateKey(record) {
   if (!record.ecc?.privateWrapped) return deserializeKey(record.privateKey);
   const server = await ensureServerECC();
   const shared = deriveSharedSecret(server.private, record.ecc.public);
-  return deserializeKey(isSealed(record.privateKey)
-    ? unseal(record.privateKey, wrapKeyOf(shared))
-    : unwrapOldFormat(record.privateKey, shared));
+  if (!isSealed(record.privateKey)) return deserializeKey(unwrapOldFormat(record.privateKey, shared));
+
+  const master = record.ecc.masterKey ? masterKey() : '';
+  if (record.ecc.masterKey && !master) throw new Error('The stored keys are protected by MASTER_KEY, which is not set');
+  try {
+    return deserializeKey(unseal(record.privateKey, wrapKeyOf(shared, master)));
+  } catch {
+    throw new Error(master ? 'MASTER_KEY is not the one that protects the stored keys' : 'The stored keys are damaged');
+  }
+}
+
+/** Protects keys that were stored before MASTER_KEY was set. */
+async function addMasterKey() {
+  if (!masterKey()) return;
+  for (const model of [KeyStore, KeyHistory]) {
+    for (const record of await model.find({ purpose: { $in: PURPOSES }, 'ecc.masterKey': { $ne: true } })) {
+      const fields = await wrapPrivateKey(await unwrapPrivateKey(record));
+      await model.updateOne({ _id: record._id, privateKey: record.privateKey }, { $set: fields });
+    }
+  }
 }
 
 // ─── Creating and replacing keys ─────────────────────────────────────────────
@@ -161,6 +197,7 @@ export async function initializeAllKeys({ keyBits = KEY_BITS } = {}) {
   serverECC = null;
   for (const purpose of PURPOSES) await initializeKeys(purpose, keyBits);
   await loadLegacyKeys();
+  await addMasterKey();
   return upgradeValues();
 }
 

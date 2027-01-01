@@ -11,7 +11,7 @@ process.env.NODE_ENV = 'test';
 
 // Settings of this computer must not switch on a real service
 for (const name of Object.keys(process.env)) {
-  if (/^(EMAIL|GMAIL|GOOGLE|TURNSTILE|ADMIN|RENDER)_|^CLIENT_URL$/.test(name)) delete process.env[name];
+  if (/^(EMAIL|GMAIL|GOOGLE|TURNSTILE|ADMIN|RENDER)_|^CLIENT_URL$|^MASTER_KEY$/.test(name)) delete process.env[name];
 }
 
 /**
