@@ -57,6 +57,9 @@ Owners list properties, tenants book and review them, and every piece of persona
 [![Test runner](https://img.shields.io/badge/test%20runner-node%3Atest-339933?logo=nodedotjs&logoColor=white)](backend/test)
 [![Super-Linter](https://img.shields.io/badge/Super--Linter-slim-2088FF?logo=githubactions&logoColor=white)](.github/workflows/lint.yml)
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-FE5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
+[![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4BAAAA)](CODE_OF_CONDUCT.md)
+[![Pull requests welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
 <!-- Repository -->
 [![Last commit](https://img.shields.io/github/last-commit/UtshaBasak/UrbanNest_Secure/main)](https://github.com/UtshaBasak/UrbanNest_Secure/commits/main)
@@ -88,6 +91,8 @@ Owners list properties, tenants book and review them, and every piece of persona
 - [Roles and permissions](#roles-and-permissions)
 - [Deployment](#deployment)
 - [Security notes and limitations](#security-notes-and-limitations)
+- [Contributing](#contributing)
+- [License](#license)
 - [Author](#author)
 
 ---
@@ -387,7 +392,17 @@ This project is for learning, and the trade-offs are documented on purpose:
 - **Random numbers come from the operating system** (`crypto.getRandomValues`). This is the one piece that is not hand-written: keys are only safe if they cannot be predicted, and code alone cannot produce true randomness. Every cipher, hash and authentication code in the app is the project's own code.
 - **Passwords use one round of salted SHA-512.** That's fine for the exercise, but production systems should use a slow, memory-hard KDF such as Argon2id, scrypt or bcrypt.
 
-If you find a security issue, please open an issue or contact the maintainer privately.
+If you find a security issue, please report it privately, as [SECURITY.md](SECURITY.md) describes.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains the setup,
+the checks and the one special rule: the cryptography stays hand-written. Everyone who takes part follows
+the [code of conduct](CODE_OF_CONDUCT.md). [CHANGELOG.md](CHANGELOG.md) lists what has changed.
+
+## License
+
+[MIT](LICENSE). You may use, change and share the code if you keep the copyright notice.
 
 ## Author
 

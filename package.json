@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Secure property rental platform with a from-scratch cryptographic core (RSA, ECC, AES-GCM, SHA-512, CBC-MAC)",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/UtshaBasak/UrbanNest_Secure.git"

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/UtshaBasak/UrbanNest_Secure/security/advisories/new
+    about: Please report security problems privately here, never in a public issue.
+  - name: Share an idea
+    url: https://github.com/UtshaBasak/UrbanNest_Secure/discussions/new?category=ideas
+    about: New features and better ways to do things, for everyone to discuss and vote on.
+  - name: Ask a question
+    url: https://github.com/UtshaBasak/UrbanNest_Secure/discussions/new?category=q-a
+    about: Questions about using or running UrbanNest Secure.
