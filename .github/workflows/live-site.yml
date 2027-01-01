@@ -1,0 +1,40 @@
+name: Live site
+
+# Render builds every push to main by itself. This waits until the live site says that it runs that
+# commit, records it as a deployment, and fails when the version never goes live.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  # A newer push replaces this one, on Render too
+  group: live-site
+  cancel-in-progress: true
+
+jobs:
+  confirm:
+    name: Confirm the new version is live
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://urbannest-secure.onrender.com
+    steps:
+      - name: Wait for the new version
+        env:
+          HEALTH: https://urbannest-secure.onrender.com/api/health
+        run: |
+          for attempt in $(seq 1 45); do
+            live=$(curl -fsS --max-time 60 "$HEALTH" 2>/dev/null | jq -r '.commit // empty' || true)
+            if [ "$live" = "$GITHUB_SHA" ]; then
+              echo "Live after $attempt checks."
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::The site still runs ${live:-an unknown version}. See the deploys of the service at Render."
+          exit 1

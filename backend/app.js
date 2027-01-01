@@ -158,7 +158,12 @@ export function createApp() {
 
   // Health check
   app.get('/api/health', (req, res) => {
-    res.json({ message: 'Server is running', timestamp: new Date().toISOString() });
+    // Render names the commit it runs. The "Live site" workflow waits for it after a merge.
+    res.json({
+      message: 'Server is running',
+      timestamp: new Date().toISOString(),
+      commit: process.env.RENDER_GIT_COMMIT || null
+    });
   });
 
   // Serve frontend static files in production

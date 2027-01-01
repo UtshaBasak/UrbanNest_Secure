@@ -184,6 +184,7 @@ UrbanNest_Secure/
 │   └── workflows/
 │       ├── gitguardian.yml     # Secret scan
 │       ├── lint.yml            # Super-Linter for JSON and workflow files
+│       ├── live-site.yml       # Reports on GitHub when a merge is live
 │       ├── pr-agent.yml        # Review comments on the owner's pull requests
 │       └── test.yml            # Backend and frontend tests, ESLint, build
 ├── backend/
