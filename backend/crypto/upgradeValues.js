@@ -1,6 +1,7 @@
 /**
  * Moves values from before to the current key: those encrypted with the old RSA
- * key directly, and notifications and conversation keys that are still plain.
+ * key directly, notifications and conversation keys that are still plain, and
+ * password hashes from before scrypt.
  *
  * Every record is changed in one step, and only if nobody changed it meanwhile.
  * So this can be interrupted and repeated at any time. A value that cannot be
@@ -11,6 +12,7 @@ import { encrypt, decrypt, fingerprint, textOfFingerprint } from './rsa.js';
 import { getLegacyKeys, getPublicKey } from './keyManager.js';
 import { encryptField } from './fieldCrypto.js';
 import { isSealed } from './seal.js';
+import { OLD_HASH, strengthenHash } from './passwords.js';
 
 const RSA_PREFIX = 'rsa:'; // old keys of conversations
 const encrypted = (...names) => names.map((name) => `${name}Encrypted`);
@@ -56,7 +58,7 @@ function changesFor(name, doc, legacy) {
 async function upgrade(collection, filter, change, result) {
   for await (const doc of collection.find(filter)) {
     try {
-      const { set, unset = {} } = change(doc);
+      const { set, unset = {} } = await change(doc);
       const asRead = Object.fromEntries([...Object.keys(set), ...Object.keys(unset)].map((key) => [key, doc[key] ?? null]));
       const update = Object.keys(unset).length ? { $set: set, $unset: unset } : { $set: set };
       const { modifiedCount } = await collection.updateOne({ _id: doc._id, ...asRead }, update);
@@ -82,6 +84,10 @@ export async function reencryptOldValues() {
       { set: { eccPrivateKey: encryptField(readOld(eccPrivateKey.slice(RSA_PREFIX.length), legacy)) } }
     ), result);
   }
+
+  await upgrade(collection('users'), { password: OLD_HASH }, async ({ password, passwordSalt }) => (
+    { set: { password: await strengthenHash(password, passwordSalt || '') } }
+  ), result);
 
   // The oldest conversations have their key as a plain number
   await upgrade(collection('conversations'), { eccPrivateKey: /^\d+$/ }, ({ eccPrivateKey }) => (

@@ -8,6 +8,7 @@ import { testDatabaseUri } from './env.js';
 import { createApp } from '../../app.js';
 import { randomString } from '../../crypto/random.js';
 import { initializeAllKeys } from '../../crypto/keyManager.js';
+import { passwordCost } from '../../crypto/passwords.js';
 import { generateSessionToken } from '../../crypto/sessionToken.js';
 import User from '../../models/User.js';
 import Property from '../../models/Property.js';
@@ -33,6 +34,8 @@ nodemailer.createTransport = () => ({
 
 /** The newest one-time code; other emails may have been sent since. */
 export const lastCode = () => mails.map((mail) => mail.html?.match(/>(\d{6})</)?.[1]).filter(Boolean).at(-1);
+
+passwordCost.logN = 4; // a slow hash would only slow the tests down
 
 let databaseUri;
 

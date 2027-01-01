@@ -154,10 +154,4 @@ export function generateSalt(bytes = 16) {
   return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-export function hashPasswordSHA512(password, saltHex) {
-  const s = typeof saltHex === 'string' ? saltHex : generateSalt(16);
-  const digest = sha512Hex(password + s);
-  return { salt: s, hash: digest };
-}
-
-export default { sha512Hex, generateSalt, hashPasswordSHA512 };
+export default { sha512Hex, generateSalt };
