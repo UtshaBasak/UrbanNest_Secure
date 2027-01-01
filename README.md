@@ -256,6 +256,7 @@ Then edit `.env` in the **repository root**:
 | Variable | Required | Description |
 | :--- | :---: | :--- |
 | `MONGO_URI` | ✅ | MongoDB connection string |
+| `MASTER_KEY` | | Protects the encryption keys with a secret that is not in the database. Recommended for a real site, and **must never be lost**. See [Deployment](docs/DEPLOYMENT.md#master-key) |
 | `EMAIL_USER` | ✅ | Gmail address that sends OTP e-mails |
 | `EMAIL_PASS` | ✅ | Gmail App Password. Not needed with the three `GMAIL_` values |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` | | Send email through Gmail's web API instead. Needed on Render's free plan, which blocks the mail ports. See [Deployment](docs/DEPLOYMENT.md#email) |
@@ -270,7 +271,7 @@ Then edit `.env` in the **repository root**:
 | `ADMIN_NAME` | | Display name for the admin account |
 | `ADMIN_PHONE` | | Phone number for the admin account (default `+1234567890`) |
 
-> Encryption keys are generated automatically on first start and stored in MongoDB. You don't need to create any key files.
+> Encryption keys are generated automatically on first start and stored in MongoDB. You don't need to create any key files. Set `MASTER_KEY` to protect them with a secret outside the database.
 
 ### 4. Create an administrator (optional)
 
@@ -307,6 +308,7 @@ Run from the **repository root**:
 | `npm start` | Start the API without auto-reload. For production, also set `NODE_ENV=production` |
 | `npm run lint` | Lint the frontend |
 | `npm test` | Run the frontend and backend tests (see [Running the tests](#running-the-tests)) |
+| `npm run new-master-key` | Print a new random `MASTER_KEY` |
 | `npm run create-admin` | Create or promote the administrator account |
 
 Data migrations, run from `backend/`. Back up the database first. They exit with a non-zero code if
@@ -393,7 +395,7 @@ This project is for learning, and the trade-offs are documented on purpose:
 - **The SHA-512 here is a variant.** Two of its 80 round constants differ from the standard, so its results do not match other SHA-512 tools. It is used the same way everywhere, so the app works, but this variant has never been reviewed by experts. The constants must stay as they are: stored passwords and keys depend on them.
 - **Fingerprints can be guessed at.** They are deterministic, so somebody with a copy of the database can test whether a certain email address is in it.
 - **Databases from before RSA-2048 are upgraded at the first start.** Older versions of the code cannot read them afterwards. To go back, restore a backup from before. Such a backup is still protected only by 512-bit keys, so keep it private.
-- **Encryption keys live in the same database as the data.** Private keys are wrapped with a key derived from the server ECC key, which is stored alongside them, so anyone with full database access can recover them. A production system would keep keys in a KMS or HSM. Key rotation exists in [`keyManager.js`](backend/crypto/keyManager.js) but is not exposed, because rotating the user-data key would also require re-encrypting all PII and recomputing email fingerprints.
+- **Without `MASTER_KEY`, the encryption keys are only as safe as the database.** They are stored next to the data, so anyone with a full copy can read it. With `MASTER_KEY`, such a copy is not enough, except for copies made before it was set.
 - **Not everything is encrypted.** Images, review and rating comments, and the messages sent with booking and leave requests are stored as plain text.
 - **Some decrypted text stays in server memory.** Decryption in pure `BigInt` is slow, so recent results, including chat messages, are kept in a size-limited cache. It is never written to disk.
 - **Random numbers come from the operating system** (`crypto.getRandomValues`). This is the one piece that is not hand-written: keys are only safe if they cannot be predicted, and code alone cannot produce true randomness. Every cipher, hash and authentication code in the app is the project's own code.

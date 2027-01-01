@@ -12,6 +12,7 @@ There is no numbered release yet.
 - News by email about bookings and leave requests, and alerts for saved homes, with a switch to turn
   them off
 - Administrators can switch accounts off and on, send announcements and see an activity log
+- `MASTER_KEY`, which protects the encryption keys with a secret outside the database
 - A setting that proves to Google Search Console who owns the site
 - GitHub shows for each merge whether it went live
 - A deployment guide, backend and frontend tests, and a check of every pull request
