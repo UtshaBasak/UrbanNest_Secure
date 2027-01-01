@@ -1,32 +1,37 @@
 /**
- * Key Management Module
- * Handles RSA key generation, storage, rotation, and distribution.
- * Keys are stored in a MongoDB collection for persistence.
+ * Key management: creates the keys, stores them in MongoDB and replaces old ones.
+ *
+ * - 'user-data': RSA-2048 key pair that protects the AES-256 data key, which
+ *   seals the values in the database (see fieldCrypto.js). Its public key also
+ *   makes the fingerprints for look-ups.
+ * - 'otp' and 'session': their private keys are the secret behind the tokens.
+ * - 'server-ecc': protects the three private keys above.
  */
-
 import mongoose from 'mongoose';
-import { generateKeyPair, serializeKey, deserializeKey } from './rsa.js';
+import { generateKeyPair, serializeKey, deserializeKey, encapsulateKey, decapsulateKey } from './rsa.js';
 import { generateECCKeyPair, deriveSharedSecret } from './ecc.js';
 import { sha512Hex } from './sha512.js';
+import { hexToBytes, isSealed, seal, unseal } from './seal.js';
+import { reencryptOldValues } from './upgradeValues.js';
 
-// ─── Key Storage Schema ──────────────────────────────────────────────────────
+const KEY_BITS = 2048;
+// Records without this number are from before: 512-bit keys without a data key
+const SCHEME = 2;
+const PURPOSES = ['user-data', 'otp', 'session'];
+
 const keySchema = new mongoose.Schema({
-  purpose: {
-    type: String,
-    required: true,
-    enum: ['user-data', 'otp', 'session', 'server-ecc'],
-    unique: true,
-  },
+  purpose: { type: String, required: true, enum: [...PURPOSES, 'server-ecc'], unique: true },
   publicKey: { type: String, required: true },
-  // privateKey is stored encrypted using ECC-derived symmetric key
-  privateKey: { type: String, required: true },
-  ecc: { type: Object, required: true }, // stores public ECC point and metadata
+  privateKey: { type: String, required: true }, // sealed, except that of 'server-ecc'
+  ecc: { type: Object, required: true }, // public ECC point that unwraps the private key
+  dataKey: String, // 'user-data' only: the AES key, encrypted with RSA
+  scheme: Number,
   version: { type: Number, default: 1 },
   rotatedAt: { type: Date, default: Date.now },
   createdAt: { type: Date, default: Date.now },
 });
-
 const KeyStore = mongoose.model('KeyStore', keySchema);
+
 const keyHistorySchema = new mongoose.Schema({
   purpose: String,
   publicKey: String,
@@ -38,229 +43,148 @@ const keyHistorySchema = new mongoose.Schema({
 }, { timestamps: true });
 const KeyHistory = mongoose.model('KeyHistory', keyHistorySchema);
 
-// ─── In-memory cache ─────────────────────────────────────────────────────────
 const keyCache = new Map();
+let legacyKeys = null;
 let serverECC = null;
 
-function bytesToHex(b) {
-  return Array.from(b).map(x => x.toString(16).padStart(2, '0')).join('');
-}
+// ─── Protection of the stored private keys ───────────────────────────────────
 
-function hexToBytes(hex) {
-  if (!hex) return new Uint8Array();
-  const clean = hex.replace(/^0x/, '');
-  const out = new Uint8Array(clean.length / 2);
-  for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.substr(i * 2, 2), 16);
-  return out;
-}
-
-function strToHex(str) {
-  const enc = new TextEncoder().encode(str);
-  return bytesToHex(enc);
-}
-
-function hexToStr(hex) {
-  const bytes = hexToBytes(hex);
-  return new TextDecoder().decode(bytes);
-}
-
-function xorHex(dataHex, keyHex) {
-  const data = hexToBytes(dataHex);
-  const key = hexToBytes(keyHex);
-  const out = new Uint8Array(data.length);
-  for (let i = 0; i < data.length; i++) out[i] = data[i] ^ key[i % key.length];
-  return bytesToHex(out);
+/** Creates a record unless another process has just done so. */
+async function createOnce(record) {
+  try {
+    return await KeyStore.create(record);
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    return KeyStore.findOne({ purpose: record.purpose });
+  }
 }
 
 async function ensureServerECC() {
   if (serverECC) return serverECC;
-  // Try to load from DB
-  let rec = await KeyStore.findOne({ purpose: 'server-ecc' });
-  if (!rec) {
+  let record = await KeyStore.findOne({ purpose: 'server-ecc' });
+  if (!record) {
     const pair = generateECCKeyPair();
-    rec = await KeyStore.create({
+    record = await createOnce({
       purpose: 'server-ecc',
       publicKey: JSON.stringify(pair.publicKey),
       privateKey: pair.privateKey.toString(),
       ecc: { server: true },
-      version: 1,
     });
   }
-  serverECC = {
-    public: typeof rec.publicKey === 'string' ? JSON.parse(rec.publicKey) : rec.publicKey,
-    private: rec.privateKey,
-  };
+  serverECC = { private: record.privateKey };
   return serverECC;
 }
 
+const wrapKeyOf = (shared) => hexToBytes(sha512Hex(`urbannest-key-wrap|${shared}`).slice(0, 64));
+
+/** The private key, sealed with a secret shared by the server key and a new ECC key. */
+async function wrapPrivateKey(privateKey) {
+  const server = await ensureServerECC();
+  const once = generateECCKeyPair();
+  const shared = deriveSharedSecret(server.private, once.publicKey);
+  return { privateKey: seal(serializeKey(privateKey), wrapKeyOf(shared)), ecc: { public: once.publicKey, privateWrapped: true } };
+}
+
+/** How old records are wrapped: XOR with the first half of a hash. */
+function unwrapOldFormat(wrappedHex, shared) {
+  const key = hexToBytes(sha512Hex(shared).slice(0, 64));
+  return new TextDecoder().decode(hexToBytes(wrappedHex).map((byte, i) => byte ^ key[i % key.length]));
+}
+
+async function unwrapPrivateKey(record) {
+  if (!record.ecc?.privateWrapped) return deserializeKey(record.privateKey);
+  const server = await ensureServerECC();
+  const shared = deriveSharedSecret(server.private, record.ecc.public);
+  return deserializeKey(isSealed(record.privateKey)
+    ? unseal(record.privateKey, wrapKeyOf(shared))
+    : unwrapOldFormat(record.privateKey, shared));
+}
+
+// ─── Creating and replacing keys ─────────────────────────────────────────────
+
+async function newKeyFields(purpose, keyBits) {
+  console.log(`[KeyManager] Generating ${keyBits}-bit RSA keys for "${purpose}"...`);
+  const pair = generateKeyPair(keyBits);
+  return {
+    publicKey: serializeKey(pair.publicKey),
+    ...(await wrapPrivateKey(pair.privateKey)),
+    ...(purpose === 'user-data' && { dataKey: encapsulateKey(pair.publicKey).encapsulated }),
+    scheme: SCHEME,
+  };
+}
+
 /**
- * Initialize keys for a given purpose. Generates new keys if none exist.
- * @param {string} purpose – 'user-data' | 'otp' | 'session'
- * @param {number} keyBits – RSA key size (default 512 for performance)
+ * Replaces keys from before. The old ones are archived first, so every value
+ * stays readable whenever this is interrupted.
  */
-export async function initializeKeys(purpose = 'user-data', keyBits = 512) {
+async function replaceOldKeys(old, keyBits) {
+  const { purpose, publicKey, privateKey, ecc, version, rotatedAt } = old;
+  const fields = await newKeyFields(purpose, keyBits);
+  await KeyHistory.updateOne(
+    { purpose, publicKey },
+    { $setOnInsert: { privateKey, ecc, version, rotatedAt, archivedAt: new Date() } },
+    { upsert: true }
+  );
+  // Applies only while the old keys are still there: another process may be faster
+  const replaced = await KeyStore.findOneAndUpdate(
+    { _id: old._id, publicKey },
+    { $set: { ...fields, version: version + 1, rotatedAt: new Date() } },
+    { returnDocument: 'after' }
+  );
+  return replaced || KeyStore.findById(old._id);
+}
+
+async function initializeKeys(purpose, keyBits) {
   let record = await KeyStore.findOne({ purpose });
-  if (!record) {
-    console.log(`[KeyManager] Generating ${keyBits}-bit RSA keys for "${purpose}"...`);
-    const startTime = Date.now();
-    const keyPair = generateKeyPair(keyBits);
-    const elapsed = Date.now() - startTime;
-    console.log(`[KeyManager] Key generation for "${purpose}" completed in ${elapsed}ms`);
+  if (!record) record = await createOnce({ purpose, ...(await newKeyFields(purpose, keyBits)) });
+  else if (record.scheme !== SCHEME) record = await replaceOldKeys(record, keyBits);
 
-    // Ensure server ECC exists (persistent)
-    const srv = await ensureServerECC();
-    // Wrap private key using freshly generated ECC ephemeral pair
-    const eccPair = generateECCKeyPair();
-    const shared = deriveSharedSecret(srv.private, eccPair.publicKey);
-    // Use a simple SHA-512-based KDF to produce a pseudo-key for XOR wrapping
-    const wrapKey = sha512Hex(shared).slice(0, 64);
-    const serializedPriv = serializeKey(keyPair.privateKey);
-    // Convert serialized string to hex and XOR-wrap
-    const serializedHex = strToHex(serializedPriv);
-    const enc = xorHex(serializedHex, wrapKey);
-
-    record = await KeyStore.create({
-      purpose,
-      publicKey: serializeKey(keyPair.publicKey),
-      privateKey: enc,
-      ecc: { public: eccPair.publicKey, privateWrapped: true },
-      version: 1,
-      rotatedAt: new Date(),
-    });
-  }
-  // Cache in memory
-  // Attempt to unwrap using server ECC private (if exists); otherwise keep wrapped
-  let privObj;
-  try {
-    if (record.ecc && record.ecc.privateWrapped) {
-      const srv = await ensureServerECC();
-      const shared = deriveSharedSecret(srv.private, record.ecc.public);
-      const wrapKey = sha512Hex(shared).slice(0, 64);
-      const decryptedHex = xorHex(record.privateKey, wrapKey);
-      const serialized = hexToStr(decryptedHex);
-      privObj = deserializeKey(serialized);
-    } else {
-      privObj = deserializeKey(record.privateKey);
-    }
-  } catch (e) {
-    privObj = null;
-  }
-
+  const privateKey = await unwrapPrivateKey(record);
   keyCache.set(purpose, {
     publicKey: deserializeKey(record.publicKey),
-    privateKey: privObj,
-    version: record.version,
-    rawRecord: record,
+    privateKey,
+    dataKey: record.dataKey && decapsulateKey(record.dataKey, privateKey),
   });
   console.log(`[KeyManager] Keys loaded for "${purpose}" (v${record.version})`);
 }
 
+async function loadLegacyKeys() {
+  const record = await KeyHistory.findOne({ purpose: 'user-data' }).sort({ version: -1 });
+  legacyKeys = record && { publicKey: deserializeKey(record.publicKey), privateKey: await unwrapPrivateKey(record) };
+}
+
 /**
- * Get the public key for a given purpose.
+ * Loads all keys, creating or replacing them where needed, and then encrypts
+ * values from before with the new key. Returns what reencryptOldValues() says.
  */
-export function getPublicKey(purpose = 'user-data') {
+export async function initializeAllKeys({ keyBits = KEY_BITS } = {}) {
+  serverECC = null;
+  for (const purpose of PURPOSES) await initializeKeys(purpose, keyBits);
+  await loadLegacyKeys();
+  return upgradeValues();
+}
+
+/** Encrypts what is left from before the current key. Safe to repeat. */
+export async function upgradeValues() {
+  const result = await reencryptOldValues();
+  if (result.changed) console.log(`[KeyManager] Encrypted ${result.changed} old records with the new key`);
+  if (result.failed) console.error(`[KeyManager] ${result.failed} old records could not be read and were left as they are`);
+  return result;
+}
+
+// ─── Access ──────────────────────────────────────────────────────────────────
+
+function cachedKeys(purpose) {
   const cached = keyCache.get(purpose);
   if (!cached) throw new Error(`Keys not initialized for purpose: ${purpose}`);
-  return cached.publicKey;
+  return cached;
 }
 
-/**
- * Get the private key for a given purpose.
- */
-export function getPrivateKey(purpose = 'user-data') {
-  const cached = keyCache.get(purpose);
-  if (!cached) throw new Error(`Keys not initialized for purpose: ${purpose}`);
-  return cached.privateKey;
-}
+export const getPublicKey = (purpose = 'user-data') => cachedKeys(purpose).publicKey;
+export const getPrivateKey = (purpose = 'user-data') => cachedKeys(purpose).privateKey;
 
-/**
- * Get the current key version.
- */
-export function getKeyVersion(purpose = 'user-data') {
-  const cached = keyCache.get(purpose);
-  return cached ? cached.version : 0;
-}
+/** The AES-256 key that seals the values in the database. */
+export const getDataKey = () => cachedKeys('user-data').dataKey;
 
-/**
- * Rotate keys: generates a new key pair and increments version.
- * Old data will need to be re-encrypted with the new key.
- * @param {string} purpose
- * @param {number} keyBits
- * @returns {{ oldKeys, newKeys }}
- */
-export async function rotateKeys(purpose = 'user-data', keyBits = 512) {
-  const oldCached = keyCache.get(purpose);
-
-  console.log(`[KeyManager] Rotating keys for "${purpose}"...`);
-  const keyPair = generateKeyPair(keyBits);
-  const newVersion = oldCached ? oldCached.version + 1 : 1;
-
-  // Wrap new private key with server ECC using ephemeral ECC pair
-  const srv = await ensureServerECC();
-  const eccPair = generateECCKeyPair();
-  const shared = deriveSharedSecret(srv.private, eccPair.publicKey);
-  const wrapKey = sha512Hex(shared).slice(0, 64);
-  const serializedPriv = serializeKey(keyPair.privateKey);
-  const serializedHex = strToHex(serializedPriv);
-  const enc = xorHex(serializedHex, wrapKey);
-
-  // Archive existing key record so old encrypted data remains decryptable
-  const current = await KeyStore.findOne({ purpose });
-  if (current) {
-    try {
-      await KeyHistory.create({
-        purpose: current.purpose,
-        publicKey: current.publicKey,
-        privateKey: current.privateKey,
-        ecc: current.ecc,
-        version: current.version,
-        rotatedAt: current.rotatedAt,
-        archivedAt: new Date(),
-      });
-    } catch (e) { console.warn('[KeyManager] Failed to archive old key:', e.message); }
-  }
-
-  await KeyStore.findOneAndUpdate(
-    { purpose },
-    {
-      publicKey: serializeKey(keyPair.publicKey),
-      privateKey: enc,
-      ecc: { public: eccPair.publicKey, privateWrapped: true },
-      version: newVersion,
-      rotatedAt: new Date(),
-    },
-    { upsert: true }
-  );
-
-  const newKeys = {
-    publicKey: keyPair.publicKey,
-    privateKey: keyPair.privateKey,
-    version: newVersion,
-  };
-  keyCache.set(purpose, newKeys);
-  console.log(`[KeyManager] Keys rotated for "${purpose}" to v${newVersion}`);
-
-  return {
-    oldKeys: oldCached || null,
-    newKeys,
-  };
-}
-
-/**
- * Initialize all required key purposes on server startup.
- */
-export async function initializeAllKeys() {
-  await ensureServerECC();
-  await initializeKeys('user-data', 512);
-  await initializeKeys('otp', 512);
-  await initializeKeys('session', 512);
-}
-
-export default {
-  initializeKeys,
-  initializeAllKeys,
-  getPublicKey,
-  getPrivateKey,
-  getKeyVersion,
-  rotateKeys,
-};
+/** The RSA keys used before the data key, or null where there never were any. */
+export const getLegacyKeys = () => legacyKeys;

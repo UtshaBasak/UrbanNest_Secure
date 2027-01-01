@@ -6,30 +6,25 @@ import User from '../models/User.js';
 import Notification from '../models/Notification.js';
 import { generateECCKeyPair } from '../crypto/ecc.js';
 import { encryptMessage } from '../crypto/eccMessageCrypto.js';
-import { cachedDecrypt as rsaDecrypt, cachedDecryptMessage as decryptMessage } from '../crypto/decryptCache.js';
-import { getPrivateKey, getPublicKey } from '../crypto/keyManager.js';
-import { encrypt as rsaEncrypt } from '../crypto/rsa.js';
+import { cachedDecryptMessage as decryptMessage } from '../crypto/decryptCache.js';
+import { encryptField, decryptField } from '../crypto/fieldCrypto.js';
+import { isSealed } from '../crypto/seal.js';
 import { isValidId, isDuplicateError } from '../utils/validation.js';
 import { mapWithoutBlocking } from '../utils/mapWithoutBlocking.js';
 
-// Conversation private keys are stored RSA-encrypted ("rsa:<ciphertext>"), so a
-// copy of this collection alone cannot decrypt messages. A copy of the whole
-// database can, because the RSA keys are stored there too (see the README).
-// Older conversations stored the scalar in plaintext; those are still readable
-// and get wrapped on next send.
-const WRAPPED_PREFIX = 'rsa:';
+// Conversation private keys are stored encrypted, so a copy of this collection
+// alone cannot decrypt messages. The oldest conversations stored the key as
+// plain text; those are still readable and get encrypted on the next send.
+// "rsa:" marks keys encrypted before the data key existed.
+const OLD_PREFIX = 'rsa:';
+const isEncryptedKey = (stored) => isSealed(stored) || stored.startsWith(OLD_PREFIX);
 
-function wrapPrivateKey(scalar) {
-  return WRAPPED_PREFIX + rsaEncrypt(String(scalar), getPublicKey('user-data'));
-}
+const wrapPrivateKey = (scalar) => encryptField(String(scalar));
 
 function getConversationPrivateKey(conversation) {
   const stored = conversation.eccPrivateKey;
   if (!stored) return null;
-  if (stored.startsWith(WRAPPED_PREFIX)) {
-    return rsaDecrypt(stored.slice(WRAPPED_PREFIX.length), getPrivateKey('user-data'));
-  }
-  return stored;
+  return isEncryptedKey(stored) ? decryptField(stored.replace(OLD_PREFIX, '')) : stored;
 }
 
 // The chat page shows no photos, and it reloads every few seconds
@@ -46,7 +41,7 @@ async function ensureConversationECCKeys(conversation) {
   const stored = conversation.eccPrivateKey;
   if (conversation.eccPublicKey && stored) {
     // Wrap a legacy plaintext key the first time we touch the conversation
-    if (!stored.startsWith(WRAPPED_PREFIX)) {
+    if (!isEncryptedKey(stored)) {
       await Conversation.updateOne({ _id: conversation._id, eccPrivateKey: stored }, { eccPrivateKey: wrapPrivateKey(stored) });
     }
     return conversation; // already has keys

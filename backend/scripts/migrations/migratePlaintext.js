@@ -3,8 +3,9 @@ import mongoose from 'mongoose';
 import connectDB from '../../config/db.js';
 import User from '../../models/User.js';
 import Otp from '../../models/Otp.js';
-import { initializeAllKeys, getPublicKey, getPrivateKey } from '../../crypto/keyManager.js';
-import { fingerprint, decrypt } from '../../crypto/rsa.js';
+import { initializeAllKeys, getPublicKey } from '../../crypto/keyManager.js';
+import { fingerprint } from '../../crypto/rsa.js';
+import { decryptField } from '../../crypto/fieldCrypto.js';
 
 const PII_FIELDS = ['name', 'email', 'phone'];
 
@@ -60,7 +61,7 @@ async function migrate() {
           else user.markModified(field);
         }
         if (user.emailEncrypted && !user.emailFingerprint) {
-          user.emailFingerprint = fingerprint(decrypt(user.emailEncrypted, getPrivateKey('user-data')), pubKey);
+          user.emailFingerprint = fingerprint(decryptField(user.emailEncrypted), pubKey);
         }
         // Old records may break newer validation rules; keep their data anyway
         await user.save({ validateBeforeSave: false });

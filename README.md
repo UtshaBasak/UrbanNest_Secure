@@ -26,7 +26,7 @@ Owners list properties, tenants book and review them, and every piece of persona
 
 <!-- Hand-written cryptography -->
 [![Cryptography written from scratch](https://img.shields.io/badge/cryptography-written%20from%20scratch-8A2BE2)](#security-architecture)
-[![RSA](https://img.shields.io/badge/RSA-512--bit-6A5ACD)](backend/crypto/rsa.js)
+[![RSA](https://img.shields.io/badge/RSA-2048--bit-6A5ACD)](backend/crypto/rsa.js)
 [![ECC](https://img.shields.io/badge/ECC-secp256k1-6A5ACD)](backend/crypto/ecc.js)
 [![AES-256-GCM](https://img.shields.io/badge/AES-256--GCM-6A5ACD)](backend/crypto/aesGcm.js)
 [![SHA-512 variant](https://img.shields.io/badge/SHA--512-variant-6A5ACD)](backend/crypto/sha512.js)
@@ -109,7 +109,7 @@ UrbanNest Secure is a full-stack MERN application for renting residential proper
 - Request bookings and track their status
 - Review properties and rate owners
 - Submit leave (move-out) requests
-- Chat with owners. Messages are encrypted at rest with ECIES, and each conversation key is itself RSA-encrypted.
+- Chat with owners. Messages are encrypted at rest with ECIES, and each conversation key is itself encrypted.
 
 ### For owners
 
@@ -142,20 +142,22 @@ All primitives live in [`backend/crypto/`](backend/crypto) and are implemented b
 
 | Module | Purpose |
 | :--- | :--- |
-| [`rsa.js`](backend/crypto/rsa.js) | RSA key generation (Miller–Rabin primality testing), encryption and decryption, and deterministic fingerprints for encrypted look-ups |
+| [`rsa.js`](backend/crypto/rsa.js) | RSA-2048 key generation (Miller–Rabin primality testing), protection of the AES data key (RSA-KEM, sped up with the Chinese remainder theorem), and deterministic fingerprints for encrypted look-ups |
 | [`ecc.js`](backend/crypto/ecc.js) | secp256k1 elliptic-curve arithmetic, key pairs and ECDH shared secrets |
 | [`eccMessageCrypto.js`](backend/crypto/eccMessageCrypto.js) | ECIES for chat: ephemeral ECDH + SHA-512 KDF + AES-256-GCM |
-| [`aesGcm.js`](backend/crypto/aesGcm.js) | AES-256 block cipher and GCM mode (encryption with tamper detection) for chat messages |
+| [`aesGcm.js`](backend/crypto/aesGcm.js) | AES-256 block cipher and GCM mode (encryption with tamper detection) for database values, chat messages and stored private keys |
+| [`fieldCrypto.js`](backend/crypto/fieldCrypto.js), [`seal.js`](backend/crypto/seal.js) | Encryption of the single values in the database with the AES data key |
 | [`sha512.js`](backend/crypto/sha512.js) | SHA-512 hash (a variant, see [limitations](#security-notes-and-limitations)) and random salt generation |
 | [`cbc_mac.js`](backend/crypto/cbc_mac.js) | CBC-MAC built on SHA-512 for integrity checks |
 | [`sessionToken.js`](backend/crypto/sessionToken.js) | Session tokens: payload + length-prefixed CBC-MAC tag under a server-only key |
 | [`random.js`](backend/crypto/random.js) | Keys, salts, OTPs and IDs drawn from the platform CSPRNG (`crypto.getRandomValues`) |
 | [`decryptCache.js`](backend/crypto/decryptCache.js) | Size-limited memory of recent decryptions, so lists do not repeat slow work |
-| [`keyManager.js`](backend/crypto/keyManager.js) | Key generation, persistence, caching and rotation, with private keys protected by an ECC-derived key |
+| [`keyManager.js`](backend/crypto/keyManager.js) | Key generation, storage and replacement, with private keys protected by an ECC-derived key |
+| [`upgradeValues.js`](backend/crypto/upgradeValues.js) | Moves values from before RSA-2048 to the current key when the server starts |
 
 ### How the pieces fit together
 
-1. **Encryption at rest.** Mongoose `pre('save')` hooks RSA-encrypt PII, property details and notification texts before a document is written. A `post('save')` hook then removes the plain-text copy of every field that has an encrypted one.
+1. **Encryption at rest.** Mongoose `pre('save')` hooks encrypt PII, property details and notification texts with AES-256-GCM before a document is written. The AES key is stored only in a form that the RSA-2048 private key can open. A `post('save')` hook then removes the plain-text copy of every field that has an encrypted one.
 2. **Look-ups without plaintext.** An e-mail address is never stored in the clear. Users are found through a deterministic RSA **fingerprint** of the lower-cased address.
 3. **Password storage.** Passwords are salted with a random 16-byte salt and hashed with SHA-512.
 4. **Session management.** Access tokens (15 min) and refresh tokens (24 h) are issued as `HttpOnly`, `SameSite` cookies (`Secure` in production). An access token carries `iat`, `exp` and a random `jti`, and is authenticated with a CBC-MAC whose key is derived from the server's RSA private key, so only the server can mint one. A refresh token is a random string that the server looks up in its database, where its expiry is stored; it works once and is replaced on every refresh. Sessions are bound to the client IP (enforced in production), end on logout, and stop working when the password changes.
@@ -387,7 +389,8 @@ This project is for learning, and the trade-offs are documented on purpose:
 
 - **Hand-rolled cryptography is not production-grade.** The implementations show how the algorithms work, but they have not been audited and are not constant-time. A real deployment should use vetted libraries such as Node's `crypto` module or libsodium.
 - **The SHA-512 here is a variant.** Two of its 80 round constants differ from the standard, so its results do not match other SHA-512 tools. It is used the same way everywhere, so the app works, but this variant has never been reviewed by experts. The constants must stay as they are: stored passwords and keys depend on them.
-- **RSA keys are 512-bit by default** so key generation in pure `BigInt` stays fast. That size is far below modern recommendations (≥ 2048-bit). The size is set in `initializeAllKeys()` in [`keyManager.js`](backend/crypto/keyManager.js).
+- **Fingerprints can be guessed at.** They are deterministic, so somebody with a copy of the database can test whether a certain email address is in it.
+- **Databases from before RSA-2048 are upgraded at the first start.** Older versions of the code cannot read them afterwards. To go back, restore a backup from before. Such a backup is still protected only by 512-bit keys, so keep it private.
 - **Encryption keys live in the same database as the data.** Private keys are wrapped with a key derived from the server ECC key, which is stored alongside them, so anyone with full database access can recover them. A production system would keep keys in a KMS or HSM. Key rotation exists in [`keyManager.js`](backend/crypto/keyManager.js) but is not exposed, because rotating the user-data key would also require re-encrypting all PII and recomputing email fingerprints.
 - **Not everything is encrypted.** Images, review and rating comments, and the messages sent with booking and leave requests are stored as plain text.
 - **Some decrypted text stays in server memory.** Decryption in pure `BigInt` is slow, so recent results, including chat messages, are kept in a size-limited cache. It is never written to disk.

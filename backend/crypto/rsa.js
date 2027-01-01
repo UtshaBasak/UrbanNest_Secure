@@ -10,11 +10,30 @@ import { sha512Hex } from './sha512.js';
 // Prime generation needs unpredictable randomness
 const getRandomBytes = randomBytes;
 
+const WINDOW_BITS = 5;
+const LONG_EXPONENT = 1n << 64n;
+
+/** modPow for long exponents: takes five bits at a time, which saves multiplications. */
+function modPowWindow(base, exp, mod) {
+  const powers = [1n, base];
+  while (powers.length < 2 ** WINDOW_BITS) powers.push((powers.at(-1) * base) % mod);
+  const bits = exp.toString(2);
+  const padded = bits.padStart(Math.ceil(bits.length / WINDOW_BITS) * WINDOW_BITS, '0');
+  let result = 1n;
+  for (let i = 0; i < padded.length; i += WINDOW_BITS) {
+    for (let j = 0; j < WINDOW_BITS; j++) result = (result * result) % mod;
+    const window = parseInt(padded.slice(i, i + WINDOW_BITS), 2);
+    if (window) result = (result * powers[window]) % mod;
+  }
+  return result;
+}
+
 export function modPow(base, exp, mod) {
   base = BigInt(base); exp = BigInt(exp); mod = BigInt(mod);
   if (mod === 1n) return 0n;
   let result = 1n;
   base = ((base % mod) + mod) % mod;
+  if (exp >= LONG_EXPONENT) return modPowWindow(base, exp, mod);
   while (exp > 0n) {
     if (exp & 1n) result = (result * base) % mod;
     exp >>= 1n;
@@ -90,9 +109,21 @@ export function isProbablePrime(n, k = 20) {
   return true;
 }
 
+// Most candidates have a small factor, which is much quicker to find than the
+// full test
+const SMALL_PRIMES = [];
+for (let n = 3; n < 2000; n += 2) {
+  if (SMALL_PRIMES.every((prime) => n % prime !== 0)) SMALL_PRIMES.push(n);
+}
+const SMALL_BIG_PRIMES = SMALL_PRIMES.map(BigInt);
+const hasSmallFactor = (n) => SMALL_BIG_PRIMES.some((prime) => n !== prime && n % prime === 0n);
+
 export function generatePrime(bits) {
+  // With the two highest bits set, the product of two such primes has exactly
+  // twice as many bits
+  const highBits = 3n << BigInt(bits - 2);
   let candidate;
-  do { candidate = randomBigInt(bits); } while (!isProbablePrime(candidate, 20));
+  do { candidate = randomBigInt(bits) | highBits; } while (hasSmallFactor(candidate) || !isProbablePrime(candidate, 20));
   return candidate;
 }
 
@@ -146,14 +177,40 @@ export function encrypt(plaintext, publicKey) {
   return chunks.join(':');
 }
 
+// The numbers that privatePower needs, worked out once for each key
+const crtCache = new WeakMap();
+
+function crtOf(privateKey) {
+  let crt = crtCache.get(privateKey);
+  if (!crt) {
+    const p = BigInt(privateKey.p);
+    const q = BigInt(privateKey.q);
+    const d = BigInt(privateKey.d);
+    crt = { p, q, dp: d % (p - 1n), dq: d % (q - 1n), qInverse: modInverse(q, p) };
+    crtCache.set(privateKey, crt);
+  }
+  return crt;
+}
+
+/**
+ * c^d mod n. With the two primes this is done modulo each of them and put
+ * together again (Chinese remainder theorem), about four times as fast.
+ */
+function privatePower(c, privateKey) {
+  if (!privateKey.p || !privateKey.q) return modPow(c, privateKey.d, privateKey.n);
+  const { p, q, dp, dq, qInverse } = crtOf(privateKey);
+  const mp = modPow(c, dp, p);
+  const mq = modPow(c, dq, q);
+  const h = ((((mp - mq) % p) + p) * qInverse) % p;
+  return mq + h * q;
+}
+
 export function decrypt(ciphertext, privateKey) {
-  const n = BigInt(privateKey.n);
-  const d = BigInt(privateKey.d);
   const chunks = ciphertext.split(':');
   let allBytes = [];
   for (const hexChunk of chunks) {
     const c = BigInt('0x' + hexChunk);
-    const m = modPow(c, d, n);
+    const m = privatePower(c, privateKey);
     const bytes = [];
     let tmp = m;
     while (tmp > 0n) { bytes.unshift(Number(tmp & 0xffn)); tmp >>= 8n; }
@@ -175,6 +232,32 @@ export function fingerprint(plaintext, publicKey) {
   }
   return modPow(m, e, n).toString(16);
 }
+
+/**
+ * A new 256-bit key that only the owner of the private key can work out again
+ * (RSA-KEM). RSA encrypts a random number as large as its modulus, and the key
+ * is the hash of that number. This needs no padding, because nobody can guess
+ * the number.
+ */
+export function encapsulateKey(publicKey) {
+  const n = BigInt(publicKey.n);
+  const secret = randomBigIntRange(2n, n - 2n);
+  return { key: kemHash(secret), encapsulated: modPow(secret, publicKey.e, n).toString(16) };
+}
+
+export const decapsulateKey = (encapsulated, privateKey) =>
+  kemHash(privatePower(BigInt(`0x${encapsulated}`), privateKey));
+
+function kemHash(secret) {
+  const hex = sha512Hex(`urbannest-data-key|${secret.toString(16)}`).slice(0, 64);
+  return Uint8Array.from(hex.match(/../g), (byte) => parseInt(byte, 16));
+}
+
+/** Undoes fingerprint() for a short text. A long one was hashed and is lost. */
+export const textOfFingerprint = (value, privateKey) =>
+  bigIntToString(privatePower(BigInt(`0x${value}`), privateKey));
+
+export const keySize = (key) => BigInt(key.n).toString(2).length;
 
 export function serializeKey(key) { return JSON.stringify(key); }
 export function deserializeKey(str) { return JSON.parse(str); }

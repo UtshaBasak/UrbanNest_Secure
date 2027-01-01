@@ -40,7 +40,7 @@ let databaseUri;
 export async function connectTestDatabase() {
   databaseUri = testDatabaseUri();
   await mongoose.connect(databaseUri, { serverSelectionTimeoutMS: 5000 });
-  await initializeAllKeys();
+  await initializeAllKeys({ keyBits: 512 }); // small keys are quick to make
   await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
 }
 

@@ -24,6 +24,10 @@ After each merge, the **Live site** workflow waits until the site runs the new v
 under **Deployments** on GitHub. It fails if the version never goes live. If your site has another
 address, change it in [`live-site.yml`](../.github/workflows/live-site.yml).
 
+**Updating a site from before RSA-2048:** back up the database first. The first start replaces the keys
+and encrypts all values again, which can take a few minutes on the free plan. Do not run an older copy
+of the code against the same database afterwards.
+
 Do not add `NODE_ENV` yourself. Render sets it to `production` when the site runs. If it is also set
 during the build, npm leaves out the build tools and the build fails.
 

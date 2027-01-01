@@ -1,7 +1,7 @@
 /**
- * Remembers recent decryptions (RSA fields and chat messages).
+ * Remembers recent decryptions (database fields and chat messages).
  *
- * Decrypting in pure BigInt takes milliseconds per value and blocks the whole
+ * Decrypting by hand-written code takes time and blocks the whole
  * server, and lists need the same values again and again. The ciphertext is
  * part of the key, so a changed value is a new entry and nothing ever has to
  * be invalidated.
@@ -21,7 +21,7 @@ let limit = DEFAULT_LIMIT;
 /** `count`: real decryptions so far. `size`: characters held in the cache. */
 export const decryptStats = { count: 0, size: 0 };
 
-function remember(key, compute) {
+export function remember(key, compute) {
   let plaintext = cache.get(key);
   if (plaintext === undefined) {
     decryptStats.count += 1;

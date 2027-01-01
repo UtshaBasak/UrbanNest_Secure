@@ -41,7 +41,7 @@ project, so there is no promised response time. Do write again if a reply seems 
 ## Known limits
 
 The cryptography is written by hand for learning and has not been audited. The known weak points, such
-as 512-bit RSA keys and the changed SHA-512, are listed under
+as the changed SHA-512, are listed under
 [Security notes and limitations](README.md#security-notes-and-limitations). A report that shows a new
 way to use one of them is still welcome.
 

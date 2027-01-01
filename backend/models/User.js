@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
-import { encrypt, fingerprint } from '../crypto/rsa.js';
-import { cachedDecrypt as decrypt } from '../crypto/decryptCache.js';
-import { getPublicKey, getPrivateKey } from '../crypto/keyManager.js';
+import { fingerprint } from '../crypto/rsa.js';
+import { encryptField, decryptField } from '../crypto/fieldCrypto.js';
+import { getPublicKey } from '../crypto/keyManager.js';
 import { sha512Hex, generateSalt } from '../crypto/sha512.js';
 import { isEmailLike } from '../utils/validation.js';
 import { wipeEncryptedPlaintext } from '../utils/plaintext.js';
@@ -87,7 +87,7 @@ userSchema.pre('save', async function () {
   this.passwordChangedAt = new Date();
 });
 
-// ─── Pre-save: RSA encryption of PII ─────────────────────────────────────────
+// ─── Pre-save: encryption of PII ─────────────────────────────────────────
 userSchema.pre('save', async function () {
   const piiChanged = this.isModified('name') || this.isModified('email') || this.isModified('phone');
   if (!piiChanged) return;
@@ -102,17 +102,17 @@ userSchema.pre('save', async function () {
 
   try {
     if (this.isModified('name') && this.name) {
-      this.nameEncrypted = encrypt(this.name, pubKey);
+      this.nameEncrypted = encryptField(this.name);
       // Remove plaintext before the document is written to the database
       this.name = undefined;
     }
     if (this.isModified('email') && this.email) {
-      this.emailEncrypted = encrypt(this.email, pubKey);
+      this.emailEncrypted = encryptField(this.email);
       this.emailFingerprint = fingerprint(this.email.toLowerCase(), pubKey);
       this.email = undefined;
     }
     if (this.isModified('phone') && this.phone) {
-      this.phoneEncrypted = encrypt(this.phone, pubKey);
+      this.phoneEncrypted = encryptField(this.phone);
       this.phone = undefined;
     } else if (this.phone === '' || this.phone === null) {
       // Cleared by the user: the encrypted copy has to go as well
@@ -121,7 +121,7 @@ userSchema.pre('save', async function () {
     }
     this.isEncrypted = true;
   } catch (err) {
-    console.error('[User] RSA encryption error during save:', err.message);
+    console.error('[User] Encryption error during save:', err.message);
     throw err;
   }
 });
@@ -203,10 +203,9 @@ userSchema.methods.getDecryptedData = function ({ contact = true } = {}) {
   const obj = this.toObject();
   if (this.isEncrypted) {
     try {
-      const privKey = getPrivateKey('user-data');
-      if (this.nameEncrypted)  obj.name  = decrypt(this.nameEncrypted,  privKey);
-      if (contact && this.emailEncrypted) obj.email = decrypt(this.emailEncrypted, privKey);
-      if (contact && this.phoneEncrypted) obj.phone = decrypt(this.phoneEncrypted, privKey);
+      if (this.nameEncrypted)  obj.name  = decryptField(this.nameEncrypted);
+      if (contact && this.emailEncrypted) obj.email = decryptField(this.emailEncrypted);
+      if (contact && this.phoneEncrypted) obj.phone = decryptField(this.phoneEncrypted);
     } catch (e) {
       console.error('[User] Decryption error:', e.message);
     }
