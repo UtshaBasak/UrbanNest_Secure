@@ -256,6 +256,7 @@ Then edit `.env` in the **repository root**:
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` | | Send email through Gmail's web API instead. Needed on Render's free plan, which blocks the mail ports. See [Deployment](docs/DEPLOYMENT.md#email) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Sign-in with Google. Without them the button is not shown. See [Deployment](docs/DEPLOYMENT.md#google-sign-in) |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | | Cloudflare's bot check. Without them the forms have no check. See [Deployment](docs/DEPLOYMENT.md#bot-check) |
+| `GOOGLE_SITE_VERIFICATION` | | The code of a Google Search Console tag, which proves that the site is yours. See [Deployment](docs/DEPLOYMENT.md#google-search-console) |
 | `PORT` | | API port (default `5000`). `npm run dev` expects `5000`; for another port, also change the proxy in `frontend/vite.config.js` |
 | `NODE_ENV` | | `development` or `production`. **Set `production` on a real server**: otherwise cookies are not `Secure`, HTTPS is not enforced and every website origin is allowed |
 | `CLIENT_URL` | | Frontend origin added to the CORS allow-list |

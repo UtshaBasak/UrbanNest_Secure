@@ -73,3 +73,18 @@ website at Cloudflare. It needs the address of the site, so add it after the fir
 
 If the check blocks people, remove both values. The forms then work without it. Leave them out on your
 own computer, or add `localhost` to the widget.
+
+## Google Search Console
+
+Search Console shows whether Google sees a problem with the site, and is the only place where the owner
+can ask for a review.
+
+1. In [Search Console](https://search.google.com/search-console), add a property of the type
+   **URL prefix** with the address of the site.
+2. Choose **HTML tag** and copy only the text between the quotes after `content=`.
+3. In Render, open the service, then **Environment**, and add it as `GOOGLE_SITE_VERIFICATION`.
+4. When the site has restarted, choose **Verify**.
+
+If Chrome shows a red "Dangerous site" page, open **Security & Manual Actions**, then **Security
+issues**. If an issue is listed, fix it if it is real, and choose **Request review**. If none is
+listed, report the mistake to [Safe Browsing](https://safebrowsing.google.com/safebrowsing/report_error/).
