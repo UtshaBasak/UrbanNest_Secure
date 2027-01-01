@@ -23,6 +23,8 @@ There is no numbered release yet.
   readable.
 - RSA keys have 2048 bits instead of 512. They protect an AES-256 key, which encrypts the values in the
   database. Existing data is upgraded at the first start, and older versions cannot read it afterwards.
+- Passwords are hashed with a hand-written scrypt, which makes guessing slow. Existing passwords keep
+  working.
 - A booking is charged by the month, and by 1/30 of the rent for each extra day
 - An account with a password older than 90 days can only read until the password is changed
 - Long chats, large lists and searches no longer block the server
