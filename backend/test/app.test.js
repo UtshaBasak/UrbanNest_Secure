@@ -32,6 +32,14 @@ test('the running API', async (t) => {
   await t.test('answers the health check', async () => {
     const res = await new Client(server.url).get('/api/health');
     assert.equal(res.status, 200);
+    assert.equal(res.body.commit, null);
+  });
+
+  await t.test('names the commit it runs on Render', async () => {
+    process.env.RENDER_GIT_COMMIT = 'abc123';
+    const res = await new Client(server.url).get('/api/health');
+    delete process.env.RENDER_GIT_COMMIT;
+    assert.equal(res.body.commit, 'abc123');
   });
 
   await t.test('rejects a write without a CSRF token', async () => {

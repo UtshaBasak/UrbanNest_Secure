@@ -20,6 +20,10 @@ free plan. Keep the values in the host's settings or in `.env`, never in the rep
    service.
 6. After the first deploy, add `CLIENT_URL` with the site's `https://` address.
 
+After each merge, the **Live site** workflow waits until the site runs the new version and records it
+under **Deployments** on GitHub. It fails if the version never goes live. If your site has another
+address, change it in [`live-site.yml`](../.github/workflows/live-site.yml).
+
 Do not add `NODE_ENV` yourself. Render sets it to `production` when the site runs. If it is also set
 during the build, npm leaves out the build tools and the build fails.
 
