@@ -1,0 +1,44 @@
+name: Bug report
+description: Something does not work as it should
+title: '[Bug] '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling us. For anything that puts accounts or data at risk, please use a
+        [private report](https://github.com/UtshaBasak/UrbanNest_Secure/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it ourselves?
+      placeholder: |
+        1. Sign in as a tenant
+        2. Open a listing and choose dates
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Who were you signed in as?
+      options: [Visitor, Tenant, Owner, Administrator, Running the code myself]
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Browser and device
+      placeholder: Chrome on an Android phone
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or messages
+      description: Please leave out names, phone numbers and email addresses.

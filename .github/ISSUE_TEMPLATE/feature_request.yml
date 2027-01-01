@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest something UrbanNest Secure should do
+title: '[Feature] '
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is missing or difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+    validations:
+      required: true
+  - type: checkboxes
+    id: who
+    attributes:
+      label: Who would it help?
+      options:
+        - label: Tenants
+        - label: Owners
+        - label: Administrators
+        - label: Developers
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Other ways you have thought of
